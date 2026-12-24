@@ -1,0 +1,898 @@
+/* Your classes start with plrs: so they never touch the panel's. The colours are the panel's, so every theme fits. */
+@import 'tailwindcss/theme.css' layer(theme) prefix(plrs);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(plrs);
+@import '@pterodactyl/sdk/theme.css';
+@source './**/*.{ts,tsx}';
+
+@layer components {
+    /* The theme's own quiet colour is too pale to read on its cards: at least 4.5 to 1 is wanted. */
+    .plrs-page,
+    .plrs-ask,
+    [role='dialog']:has(.plrs-ask) {
+        --plrs-quiet: color-mix(in oklab, var(--muted-foreground) 25%, var(--foreground));
+    }
+    .plrs-page {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+    }
+    .plrs-page :is(button, a, label, h1, h2, h3, p, span, legend),
+    [role='dialog']:has(.plrs-ask) :is(button, label, h1, h2, h3, p, legend) {
+        /* The panel's own classes come later, so only this reaches them. */
+        letter-spacing: normal !important;
+        text-transform: none !important;
+    }
+    /* Everything to press is large enough for a finger. */
+    .plrs-page [role='switch']::before {
+        content: '';
+        position: absolute;
+        inset: -0.5rem;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='close'] button {
+        min-width: 2.5rem;
+        border-color: transparent !important;
+        background: none !important;
+        color: var(--plrs-quiet) !important;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='close'] button:hover {
+        color: var(--foreground) !important;
+    }
+    /* The panel's box always reads from the left. */
+    [role='dialog']:has(.plrs-ask[dir='rtl']) {
+        direction: rtl;
+        text-align: right !important;
+    }
+    [role='dialog']:has(.plrs-ask[dir='rtl']) [data-part='close'] {
+        right: auto !important;
+        left: 0;
+    }
+    [role='dialog']:has(.plrs-ask[dir='rtl']) [data-part='title'] {
+        padding-inline: 0 2rem !important;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='footer'] {
+        gap: 0.75rem;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='footer'] button {
+        margin: 0 !important;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='description'] {
+        color: var(--plrs-quiet) !important;
+    }
+    /* What is typed, and the words on the red button, reach 4.5 to 1 as well. */
+    .plrs-page [data-ui='input'],
+    .plrs-page [data-ui='select'][data-part='root'],
+    .plrs-ask :is(input, textarea):not([type='radio'], [data-part='input']),
+    .plrs-ask [data-ui='select'][data-part='root'] {
+        background-color: color-mix(in oklab, var(--input) 45%, var(--card)) !important;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='red'] {
+        background: color-mix(in oklab, var(--destructive) 82%, black) !important;
+        border-color: transparent !important;
+    }
+    /* On the panel's grey the words of "Cancel" are too pale. */
+    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='grey'] {
+        background: var(--card) !important;
+        transition: border-color 140ms ease-out;
+    }
+    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='grey']:hover {
+        border-color: var(--muted-foreground) !important;
+    }
+    .plrs-page button:not([role='switch'], [role='checkbox']),
+    .plrs-page :is(input:not([type='checkbox'], [type='radio']), select),
+    [role='dialog']:has(.plrs-ask) button:not([role='switch'], [role='checkbox']),
+    [role='dialog']:has(.plrs-ask) :is(input:not([type='checkbox'], [type='radio']), select) {
+        min-height: 2.5rem !important;
+    }
+    .plrs-page [data-part='description'],
+    .plrs-page ::placeholder,
+    [role='dialog']:has(.plrs-ask) ::placeholder {
+        color: var(--plrs-quiet) !important;
+        opacity: 1;
+    }
+    .plrs-quiet {
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+    }
+    .plrs-number {
+        font-variant-numeric: tabular-nums;
+    }
+    .plrs-add-text {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .plrs-page svg {
+        flex: none;
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+    /* The extension Languages turns arrows itself; twice would be not at all. */
+    html:not(.langs-rtl) .plrs-page[dir='rtl'] .plrs-turn {
+        transform: scaleX(-1);
+    }
+    .plrs-waiting {
+        display: flex;
+        justify-content: center;
+        padding-block: 4rem;
+    }
+    .plrs-problem {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    /* The two parts of the page */
+    .plrs-tabs {
+        display: flex;
+        gap: 1.25rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .plrs-tab {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        color: var(--plrs-quiet);
+        font-weight: 500;
+        outline-offset: -2px;
+        transition: color 140ms ease-out;
+    }
+    .plrs-tab:hover,
+    .plrs-tab[data-on='true'] {
+        color: var(--foreground);
+    }
+    .plrs-tab::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--primary);
+        opacity: 0;
+        transform: scaleX(0.6);
+        transition: opacity 160ms ease-out, transform 160ms ease-out;
+    }
+    .plrs-tab[data-on='true']::after {
+        opacity: 1;
+        transform: none;
+    }
+
+    /* Who is there now */
+    .plrs-now {
+        display: grid;
+        gap: 1rem 2rem;
+    }
+    .plrs-now-line {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 1.25rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .plrs-present {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-block: 0.15rem;
+        margin-inline-start: -0.5rem;
+    }
+    .plrs-present-name {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding-inline: 0.5rem;
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+    .plrs-present-name:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .plrs-dot {
+        display: inline-block;
+        flex: none;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: var(--muted-foreground);
+    }
+    .plrs-dot[data-on='true'] {
+        background: var(--success);
+    }
+    .plrs-on {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        color: var(--foreground);
+    }
+
+    /* Finding somebody */
+    .plrs-tools {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    .plrs-kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .plrs-kind {
+        min-height: 2.5rem;
+        padding-inline: 0.8rem;
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        background: var(--card);
+        color: var(--foreground);
+        font-size: 0.875rem;
+        transition: border-color 140ms ease-out, transform 140ms ease-out;
+    }
+    .plrs-kind:hover {
+        border-color: var(--plrs-quiet);
+    }
+    .plrs-kind:active {
+        transform: scale(0.97);
+    }
+    .plrs-kind[aria-pressed='true'] {
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .plrs-kind .plrs-number {
+        margin-inline-start: 0.25rem;
+        color: var(--plrs-quiet);
+    }
+
+    .plrs-list,
+    .plrs-lines {
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--card);
+        transition: opacity 140ms ease-out;
+    }
+    .plrs-list[aria-busy='true'],
+    .plrs-history[aria-busy='true'] .plrs-lines {
+        opacity: 0.6;
+    }
+    .plrs-row + .plrs-row,
+    .plrs-line + .plrs-line {
+        border-top: 1px solid var(--border);
+    }
+    .plrs-row-link {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        min-height: 3.75rem;
+        padding: 0.6rem 1rem;
+        outline-offset: -2px;
+        transition: background-color 140ms ease-out;
+    }
+    .plrs-row-link:hover {
+        background: color-mix(in oklab, var(--foreground) 4%, transparent);
+    }
+    .plrs-go {
+        color: var(--plrs-quiet);
+        opacity: 0.6;
+    }
+    .plrs-row-text {
+        display: grid;
+        flex: 1;
+        min-width: 0;
+    }
+    /* An id reads left to right, and still stands where the rest of the row starts. */
+    .plrs-row-text .plrs-nameless {
+        justify-self: start;
+    }
+    .plrs-name {
+        justify-self: start;
+        max-width: 100%;
+        overflow: hidden;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .plrs-nameless {
+        color: var(--plrs-quiet);
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+    .plrs-marks {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.35rem;
+    }
+    .plrs-mark {
+        padding: 0.1rem 0.5rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        color: var(--plrs-quiet);
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+    .plrs-mark[data-tone='strong'] {
+        border-color: color-mix(in oklab, var(--primary) 60%, var(--border));
+        color: var(--foreground);
+    }
+    .plrs-mark[data-tone='bad'] {
+        border-color: color-mix(in oklab, var(--destructive) 60%, var(--border));
+        color: var(--foreground);
+    }
+    .plrs-pages {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    /* Faces */
+    .plrs-face {
+        display: block;
+        flex: none;
+        overflow: hidden;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 0.5rem;
+    }
+    .plrs-face img,
+    .plrs-page .plrs-face svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+    }
+    .plrs-face[data-drawn] {
+        background: color-mix(in oklab, var(--face) 22%, var(--card));
+        color: color-mix(in oklab, var(--face) 75%, var(--foreground));
+    }
+    .plrs-face[data-drawn='0'] {
+        --face: var(--primary);
+    }
+    .plrs-face[data-drawn='1'] {
+        --face: var(--success);
+    }
+    .plrs-face[data-drawn='2'] {
+        --face: var(--warning);
+    }
+    .plrs-face[data-drawn='3'] {
+        --face: var(--muted-foreground);
+    }
+    .plrs-face-large {
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 0.85rem;
+    }
+
+    /* One person */
+    .plrs-back {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        gap: 0.4rem;
+        min-height: 2.5rem;
+        color: var(--plrs-quiet);
+        font-size: 0.9375rem;
+        transition: color 140ms ease-out;
+    }
+    .plrs-back:hover {
+        color: var(--foreground);
+    }
+    .plrs-person {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        animation: plrs-rise 180ms ease-out;
+    }
+    .plrs-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+    }
+    .plrs-head-text {
+        flex: 1;
+        min-width: 11rem;
+    }
+    .plrs-head-name {
+        outline: none;
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+    .plrs-id {
+        color: var(--plrs-quiet);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+    .plrs-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .plrs-columns {
+        display: grid;
+        align-items: start;
+        gap: 1rem;
+    }
+    .plrs-stack {
+        display: grid;
+        gap: 1rem;
+        min-width: 0;
+    }
+    .plrs-stack:empty {
+        display: none;
+    }
+    .plrs-part {
+        min-width: 0;
+    }
+    .plrs-part-title {
+        margin-bottom: 0.25rem;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    .plrs-facts {
+        display: grid;
+        margin-top: 0.5rem;
+    }
+    .plrs-fact {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.15rem 1rem;
+        min-height: 2.25rem;
+        padding-block: 0.3rem;
+        font-size: 0.9375rem;
+    }
+    .plrs-fact + .plrs-fact {
+        border-top: 1px solid var(--border);
+    }
+    .plrs-fact dt {
+        color: var(--plrs-quiet);
+    }
+    .plrs-fact dd {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.1rem 0.6rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+    .plrs-meter {
+        display: block;
+        overflow: hidden;
+        width: 6rem;
+        height: 0.4rem;
+        border-radius: 0.2rem;
+        background: color-mix(in oklab, var(--foreground) 14%, transparent);
+    }
+    .plrs-meter span {
+        display: block;
+        height: 100%;
+        border-radius: 0.2rem;
+        background: var(--destructive);
+        transform-origin: left;
+        transition: transform 200ms ease-out;
+    }
+    .plrs-page[dir='rtl'] .plrs-meter span {
+        transform-origin: right;
+    }
+    .plrs-meter[data-tone='food'] span {
+        background: var(--warning);
+    }
+    .plrs-standing {
+        display: grid;
+        gap: 1rem;
+        margin-top: 0.75rem;
+    }
+    .plrs-ban {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+    }
+    .plrs-ban button {
+        flex: none;
+    }
+    .plrs-ban-reason {
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+    }
+    .plrs-label {
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    .plrs-visits {
+        margin-top: 0.5rem;
+        font-size: 0.9375rem;
+    }
+    .plrs-visits li {
+        display: grid;
+        grid-template-columns: 4.5rem 1fr auto;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 2.25rem;
+    }
+    .plrs-visits li + li {
+        border-top: 1px solid var(--border);
+    }
+
+    /* What somebody carries */
+    .plrs-things {
+        margin-top: 1rem;
+    }
+    .plrs-things h3 {
+        margin-bottom: 0.5rem;
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    .plrs-things > ul {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+        gap: 0.5rem;
+    }
+    .plrs-tile {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        min-width: 0;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        font-size: 0.875rem;
+    }
+    .plrs-tile > small {
+        align-self: flex-start;
+    }
+    .plrs-tile-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    .plrs-tile-name {
+        min-width: 0;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+    .plrs-tile-count {
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+    }
+    .plrs-tile small,
+    .plrs-tile details {
+        color: var(--plrs-quiet);
+        font-size: 0.75rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+    .plrs-tile summary::-webkit-details-marker {
+        display: none;
+    }
+    .plrs-tile summary svg {
+        transition: transform 160ms ease-out;
+    }
+    .plrs-tile details[open] summary svg {
+        transform: rotate(180deg);
+    }
+    .plrs-tile summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        list-style: none;
+        min-height: 2.5rem;
+        color: var(--foreground);
+        cursor: pointer;
+    }
+    .plrs-tile details li {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    /* A day */
+    .plrs-history {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+    .plrs-days {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .plrs-days .plrs-date {
+        flex: 0 0 10rem;
+        max-width: 10rem;
+    }
+    .plrs-step {
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+    }
+    .plrs-day-text {
+        flex: 1 1 14rem;
+    }
+    .plrs-day {
+        font-weight: 600;
+    }
+    .plrs-line {
+        padding: 0.75rem 1rem;
+    }
+    .plrs-line-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    .plrs-line-name {
+        display: inline-flex;
+        align-items: center;
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+    .plrs-line-name:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .plrs-bar {
+        position: relative;
+        overflow: hidden;
+        height: 0.6rem;
+        margin-block: 0.25rem 0.4rem;
+        border-radius: 0.3rem;
+        background: color-mix(in oklab, var(--foreground) 10%, transparent);
+    }
+    .plrs-bar span {
+        position: absolute;
+        inset-block: 0;
+        border-radius: 0.3rem;
+        background: var(--primary);
+    }
+    .plrs-hours {
+        display: flex;
+        justify-content: space-between;
+        padding-inline: 1rem;
+    }
+
+    /* Questions */
+    .plrs-ask {
+        display: grid;
+        gap: 1rem;
+    }
+    .plrs-field {
+        display: grid;
+        gap: 0.35rem;
+        min-width: 0;
+    }
+    .plrs-field label,
+    .plrs-choice legend {
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    .plrs-field small {
+        color: var(--plrs-quiet);
+        font-size: 0.8125rem;
+    }
+    .plrs-wrong {
+        color: var(--foreground);
+        padding-inline-start: 0.65rem;
+        border-inline-start: 2px solid var(--destructive);
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+        animation: plrs-rise 160ms ease-out;
+    }
+    .plrs-choice {
+        display: grid;
+        gap: 0.5rem;
+    }
+    .plrs-choice legend {
+        margin-bottom: 0.35rem;
+    }
+    .plrs-option {
+        display: block;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        cursor: pointer;
+        transition: border-color 140ms ease-out;
+    }
+    .plrs-option:hover {
+        border-color: var(--plrs-quiet);
+    }
+    .plrs-option:has(:checked) {
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .plrs-option:has(:focus-visible) {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+    .plrs-option input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .plrs-option span {
+        display: grid;
+        gap: 0.1rem;
+    }
+    .plrs-option strong {
+        font-size: 0.9375rem;
+        font-weight: 500;
+    }
+    .plrs-option small {
+        color: var(--plrs-quiet);
+        font-size: 0.8125rem;
+    }
+    .plrs-give {
+        display: grid;
+        align-items: start;
+        gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+        .plrs-tools {
+            flex-direction: row;
+        }
+        .plrs-tools .plrs-search {
+            flex: 1;
+        }
+        .plrs-sort {
+            width: 15rem;
+        }
+        .plrs-give {
+            grid-template-columns: 1fr 7rem;
+        }
+    }
+    @media (min-width: 900px) {
+        .plrs-now {
+            grid-template-columns: 1fr 1fr;
+            align-items: center;
+        }
+        .plrs-now:has(> .plrs-now-say) {
+            grid-template-columns: 1fr auto;
+        }
+        .plrs-now > .plrs-now-say {
+            justify-items: end;
+            max-inline-size: 24rem;
+            text-align: end;
+        }
+        .plrs-columns {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 480px) {
+        .plrs-row-link {
+            flex-wrap: wrap;
+        }
+        .plrs-row-link .plrs-marks {
+            order: 4;
+            justify-content: flex-start;
+            width: 100%;
+            padding-inline-start: 3.15rem;
+        }
+        .plrs-row-link .plrs-marks:empty {
+            display: none;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .plrs-page *,
+        .plrs-page *::after,
+        [role='dialog']:has(.plrs-ask),
+        [role='dialog']:has(.plrs-ask) * {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+}
+@keyframes plrs-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@layer components {
+    /* Other games than Minecraft */
+    .plrs-now-say {
+        display: grid;
+        justify-items: start;
+        gap: 0.4rem;
+    }
+    .plrs-kind .plrs-number {
+        margin-inline-start: 0.4rem;
+    }
+    .plrs-raw {
+        max-height: 22rem;
+        overflow: auto;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--card);
+        font-size: 0.8125rem;
+        line-height: 1.5;
+        text-align: left;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+    .plrs-list-tab,
+    .plrs-limits,
+    .plrs-record,
+    .plrs-note-form,
+    .plrs-closed {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    .plrs-list-add {
+        align-self: flex-start;
+    }
+    .plrs-entry {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 1rem;
+    }
+    .plrs-record-title {
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    .plrs-missing {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+        gap: 0.75rem 1.5rem;
+    }
+    .plrs-missing dt {
+        font-weight: 500;
+    }
+    .plrs-note-send {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    .plrs-log-line {
+        display: grid;
+        gap: 0.15rem;
+        padding-block: 0.6rem;
+        border-top: 1px solid var(--border);
+    }
+    .plrs-log-line p {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+    .plrs-log-text {
+        overflow-wrap: anywhere;
+    }
+    .plrs-log-forget {
+        justify-self: start;
+        min-height: 2.5rem;
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        text-decoration: underline;
+        transition: color 140ms ease-out;
+    }
+    .plrs-log-forget:hover {
+        color: var(--foreground);
+    }
+}

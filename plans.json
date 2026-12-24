@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "games": [
+    "minecraft-java",
+    "minecraft-bedrock",
+    "rust",
+    "zomboid",
+    "ark-se",
+    "ark-sa",
+    "palworld",
+    "7dtd",
+    "cs2",
+    "garrysmod",
+    "source",
+    "factorio",
+    "unturned",
+    "valheim",
+    "dst",
+    "terraria",
+    "conan",
+    "dayz",
+    "arma",
+    "squad",
+    "fivem"
+  ],
+  "closing": "stays",
+  "limits": {
+    "actions": {
+      "type": "choices",
+      "of": [
+        "message",
+        "kick",
+        "ban",
+        "whitelist",
+        "operator",
+        "gamemode",
+        "teleport",
+        "care",
+        "give",
+        "clear"
+      ],
+      "default": [
+        "message",
+        "kick",
+        "ban",
+        "whitelist",
+        "operator",
+        "gamemode",
+        "teleport",
+        "care",
+        "give",
+        "clear"
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{"id":"tf2","name":"Team Fortress 2","match":{"eggs": ["team fortress", "\\btf2\\b"], "variables": {"SRCDS_APPID": ["232250"], "STEAM_APPID": ["232250"]}, "startup": ["-game +\"?tf(?![\\w-])"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^(STEAM_[0-5]:[01]:\\d{1,12}|\\[U:\\d:\\d{1,12}\\])$"},
+"list":{"command":"status","header":"^#\\s*userid\\s+name","line":"^#\\s*(?<slot>\\d+)\\s+\"(?<name>.*)\"\\s+(?<id>STEAM_[0-5]:[01]:\\d+|\\[U:\\d:\\d+\\])\\s+[\\d:]+\\s+(?<ping>\\d+)\\s+\\d+\\s+\\S+"},
+"forbid":";",
+"actions":{
+"message":{"run":["say {text}"]},
+"kick":{"run":["kickid {slot}[ \"{reason}\"]"]},
+"ban":{"run":["banid {time} {slot} kick","writeid"],"offline":["banid {time} {id}","writeid"],"time":{"form":"{minutes}","forever":"0"}},
+"unban":{"run":["removeid {id}","writeid"]},
+"op":{"edit":"admins","add":true},"deop":{"edit":"admins","add":false}},
+"lists":{"bans":{"files":["tf/cfg/banned_user.cfg"]},
+"admins":{"files":["tf/addons/sourcemod/configs/admins_simple.ini"],"line":"^\"(?<id>[^\"]+)\"\\s+\"(?<reason>[^\"]*)\"","add":"\"{id}\" \"99:z\"","then":"sm_reloadadmins"}},
+"missing":{"allow":"none"},"notes":["ban_noreason","sourcemod"]}

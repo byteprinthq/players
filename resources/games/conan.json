@@ -1,0 +1,5 @@
+{"id":"conan","name":"Conan Exiles","match":{"eggs": ["conan"], "variables": {"SRCDS_APPID": ["443030"], "STEAM_APPID": ["443030"]}, "startup": ["ConanSandbox"]},"way":"rcon",
+"connect":{"files":["ConanSandbox/Saved/Config/LinuxServer/Game.ini","ConanSandbox/Saved/Config/WindowsServer/Game.ini"],"section":"RconPlugin","enabled":"RconEnabled","port":"RconPort","password":"RconPassword","default_port":25575},
+"list":{"command":"listplayers","header":"^\\s*Idx\\s*\\|","line":"^\\s*(?<slot>\\d+)\\s*\\|\\s*(?<character>[^|]*?)\\s*\\|\\s*(?<name>[^|]*?)\\s*\\|[^|]*\\|\\s*(?<id>[^|]*?)\\s*\\|"},
+"actions":{},"lists":{"bans":{"command":"listbans"}},
+"missing":{"kick":"unknown","ban":"unknown","message":"unknown","allow":"unknown","op":"password_chat"},"notes":["readonly"]}

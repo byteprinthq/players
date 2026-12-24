@@ -1,0 +1,12 @@
+{"id":"squad","name":"Squad","match":{"eggs": ["^squad\\b"], "variables": {"SRCDS_APPID": ["403240"], "STEAM_APPID": ["403240"]}, "startup": ["SquadGameServer|SquadGame"]},"way":"rcon",
+"ids":{"label":"Steam or EOS ID","pattern":"^(\\d{17}|[0-9a-f]{32})$"},
+"connect":{"files":["SquadGame/ServerConfig/Rcon.cfg"],"port":"Port","password":"Password","default_port":21114},
+"list":{"command":"ListPlayers","header":"Active Players","end":"Recently Disconnected","line":"^ID: (?<slot>\\d+) \\| (?:Online IDs:(?:[^|]*?steam: (?<id>\\d{17})|[^|]*?(?<uid>[0-9a-f]{32}))[^|]*|SteamID: (?<id2>\\d{17}) )\\| Name: (?<name>.*?) \\| Team ID"},
+"actions":{
+"message":{"run":["AdminBroadcast {text}"]},
+"kick":{"run":["AdminKickById {slot}[ {reason}]"]},
+"ban":{"run":["AdminBan \"{id}\" {time}[ {reason}]"],"time":{"form":"{days}d","forever":"0"}},
+"unban":{"edit":"bans","add":false}},
+"lists":{"bans":{"files":["SquadGame/ServerConfig/Bans.cfg"],"line":"Banned:(?<id>\\d{17}|[0-9a-f]{32}):(?<until>\\d+)(?:\\s*//(?<reason>.*))?"},
+"admins":{"files":["SquadGame/ServerConfig/Admins.cfg"],"line":"^Admin=(?<id>\\d{17}|[0-9a-f]{32}):(?<reason>\\S+)"}},
+"missing":{"allow":"none","op":"squad_admins"},"notes":[]}

@@ -1,0 +1,14 @@
+{"id":"factorio","name":"Factorio","match":{"eggs": ["factorio"], "variables": {"FACTORIO_VERSION": []}, "startup": ["bin/x64/factorio|/factorio\\b"]},"way":"console",
+"list":{"command":"/players online","header":"Online players \\((?<count>\\d+)\\)","count":"Online players \\((?<count>\\d+)\\)","line":"^\\s+(?<name>\\S+) \\(online\\)\\s*$"},
+"actions":{
+"message":{"run":["/shout {text}"]},
+"kick":{"run":["/kick {name}[ {reason}]"]},
+"ban":{"run":["/ban {name}[ {reason}]"]},
+"unban":{"run":["/unban {name}"]},
+"allow":{"run":["/whitelist add {name}"]},
+"disallow":{"run":["/whitelist remove {name}"]},
+"op":{"run":["/promote {name}"]},
+"deop":{"run":["/demote {name}"]}},
+"lists":{"bans":{"files":["server-banlist.json","data/server-banlist.json"],"array":{"name":"username","reason":"reason"}},
+"allow":{"command":"/whitelist get"},"admins":{"command":"/admins"}},
+"missing":{},"notes":["factorio_whitelist"]}

@@ -1,0 +1,8 @@
+{"id":"terraria","name":"Terraria (TShock)","match":{"eggs": ["tshock"], "variables": {"TSHOCK_VERSION": []}, "startup": ["\\bTShock"]},"way":"tshock",
+"list":{"command":"playing"},
+"connect":{"files":["tshock/config.json"]},
+"actions":{
+"message":{"run":["broadcast {text}"]},
+"kick":{"run":["kick \"{name}\"[ \"{reason}\"]"]},
+"ban":{"rest":true},"unban":{"rest":true}},
+"lists":{},"missing":{"allow":"unknown","op":"accounts"},"notes":["tshock"]}

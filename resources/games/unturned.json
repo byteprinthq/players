@@ -1,0 +1,15 @@
+{"id":"unturned","name":"Unturned","match":{"eggs": ["unturned"], "variables": {"SRCDS_APPID": ["1110390"], "STEAM_APPID": ["1110390"]}, "startup": ["Unturned_Headless|Unturned\\.x86|ServerHelper\\.sh"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^\\d{17}$"},
+"list":{"command":"Players"},
+"forbid":"/","spaces":true,
+"actions":{
+"message":{"run":["Say {text}"]},
+"kick":{"run":["Kick {name}[/{reason}]"]},
+"ban":{"run":["Ban {name}/{reason}[/{time}]"],"time":{"form":"{seconds}","forever":""},"reason":"Banned"},
+"unban":{"run":["Unban {id}"]},
+"allow":{"run":["Permit {id}/panel"]},
+"disallow":{"run":["Unpermit {id}"]},
+"op":{"run":["Admin {id}"]},
+"deop":{"run":["Unadmin {id}"]}},
+"lists":{"bans":{"command":"Bans"},"allow":{"command":"Permits"},"admins":{"command":"Admins"}},
+"missing":{},"notes":["rawlist"]}

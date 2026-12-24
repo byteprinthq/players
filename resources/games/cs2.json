@@ -1,0 +1,7 @@
+{"id":"cs2","name":"Counter-Strike 2","match":{"eggs": ["counter.?strike.?2", "\\bcs2\\b"], "variables": {"SRCDS_APPID": ["730"], "STEAM_APPID": ["730"]}, "startup": ["linuxsteamrt64/cs2|/cs2\\b|\\bcs2\\.sh"]},"way":"console",
+"list":{"command":"status","header":"-+players-+","end":"^#end","line":"^\\s*(?<slot>\\d+)\\s+(?:\\d+:)?\\d+:\\d+\\s+(?<ping>\\d+)\\s+\\d+\\s+\\w+\\s+\\d+\\s+\\S+\\s+'(?<name>.*)'\\s*$"},
+"forbid":";",
+"actions":{
+"message":{"run":["say {text}"]},
+"kick":{"run":["kickid {slot}[ \"{reason}\"]"]}},
+"lists":{},"missing":{"ban":"cs2_ban","allow":"none","op":"plugin"},"notes":["noids"]}

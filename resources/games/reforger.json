@@ -1,0 +1,10 @@
+{"id":"reforger","name":"Arma Reforger","match":{"eggs": ["reforger"], "variables": {"SRCDS_APPID": ["1874900"], "STEAM_APPID": ["1874900"]}, "startup": ["ArmaReforger"], "images": ["games:(arma-?)?reforger\\b"]},"way":"battleye",
+"ids":{"label":"Player UID","pattern":"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+"connect":{"files":["config.json"],"json":"rcon","port":"port","password":"password"},
+"list":{"command":"players","header":"Players on server","line":"^\\s*(?<slot>\\d+)\\s*;\\s*(?<id>[0-9a-f-]{36})\\s*;\\s*(?<name>.+?)\\s*$"},
+"actions":{
+"kick":{"run":["kick {slot}"]},
+"ban":{"run":["ban create {slot} {time} \"{reason}\""],"time":{"form":"{seconds}"},"reason":"Banned"},
+"unban":{"run":["ban remove {id}"]}},
+"lists":{"bans":{"command":"ban list 1"}},
+"missing":{"message":"unknown","allow":"unknown","op":"password_chat"},"notes":["noreason_kick","reforger_forever"]}

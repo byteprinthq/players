@@ -1,0 +1,11 @@
+{"id":"valheim","name":"Valheim","match":{"eggs": ["valheim"], "variables": {"SRCDS_APPID": ["896660"], "STEAM_APPID": ["896660"]}, "startup": ["valheim_server"], "images": ["games:valheim\\b"]},"way":"files",
+"ids":{"label":"Platform ID","pattern":"^[A-Za-z]+_[0-9A-Za-z]{3,40}$"},
+"actions":{
+"ban":{"edit":"bans","add":true},"unban":{"edit":"bans","add":false},
+"allow":{"edit":"allow","add":true},"disallow":{"edit":"allow","add":false},
+"op":{"edit":"admins","add":true},"deop":{"edit":"admins","add":false}},
+"lists":{
+"bans":{"files":[".config/unity3d/IronGate/Valheim/bannedlist.txt","bannedlist.txt"],"line":"^(?!//)(?<id>\\S+)","add":"{id}","create":true},
+"allow":{"files":[".config/unity3d/IronGate/Valheim/permittedlist.txt","permittedlist.txt"],"line":"^(?!//)(?<id>\\S+)","add":"{id}","create":true},
+"admins":{"files":[".config/unity3d/IronGate/Valheim/adminlist.txt","adminlist.txt"],"line":"^(?!//)(?<id>\\S+)","add":"{id}","create":true}},
+"missing":{"list":"valheim","kick":"ingame","message":"none"},"notes":["valheim_permitted","restart_lists"]}

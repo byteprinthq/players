@@ -1,0 +1,11 @@
+{"id":"palworld","name":"Palworld","match":{"eggs": ["palworld"], "variables": {"SRCDS_APPID": ["2394010"], "STEAM_APPID": ["2394010"]}, "startup": ["PalServer|Pal-Linux"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^(steam_)?\\d{10,20}$"},
+"list":{"command":"ShowPlayers","header":"^name,playeruid,steamid","line":"^(?<name>.*),(?<uid>[0-9A-Za-z]+),(?<id>(steam_)?\\d{10,20})\\s*$"},
+"underscores":true,
+"actions":{
+"message":{"run":["Broadcast {text}"]},
+"kick":{"run":["KickPlayer {id}"]},
+"ban":{"run":["BanPlayer {id}"]},
+"unban":{"run":["UnBanPlayer {id}"]}},
+"lists":{"bans":{"files":["Pal/Saved/SaveGames/banlist.txt"],"line":"^(?<id>steam_\\d{10,20})"}},
+"missing":{"allow":"none","op":"password_chat"},"notes":["noreason","underscores"]}

@@ -1,0 +1,41 @@
+{
+  "id": "players",
+  "name": "Players",
+  "version": "1.1.0",
+  "author": "Zrzur",
+  "license": "PolyForm-Perimeter-1.0.0",
+  "icon": "art/icon.png",
+  "description": "See and look after the people on a game server: who is on, kick and ban, notes and history. Minecraft and 19 more.",
+  "provider": "Players\\PlayersProvider",
+  "autoload": {
+    "Players\\": "php/"
+  },
+  "requires": {
+    "panel": "^2.0",
+    "php": "^8.3",
+    "sdk": "^2.0"
+  },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "plrs",
+    "screens": [
+      {
+        "id": "main",
+        "area": "server",
+        "path": "players",
+        "permission": [
+          "ext.players.view"
+        ],
+        "nav": {
+          "label": "Players",
+          "icon": "users-round",
+          "order": 42
+        },
+        "when": {
+          "runtime": true
+        }
+      }
+    ]
+  }
+}

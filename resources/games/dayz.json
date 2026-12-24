@@ -1,0 +1,11 @@
+{"id":"dayz","name":"DayZ","match":{"eggs": ["dayz"], "variables": {"SRCDS_APPID": ["223350"], "STEAM_APPID": ["223350"]}, "startup": ["DayZServer"], "images": ["games:dayz\\b"]},"way":"battleye",
+"ids":{"label":"BattlEye GUID","pattern":"^[0-9a-f]{32}$"},
+"connect":{"files":["battleye/BEServer_x64.cfg","battleye/beserver_x64.cfg"],"port":"RConPort","password":"RConPassword","port_variable":"RCON_PORT"},
+"list":{"command":"players","header":"Players on server","count":"\\((?<count>\\d+) players in total\\)","line":"^\\s*(?<slot>\\d+)\\s+[\\d.]+:\\d+\\s+(?<ping>-?\\d+)\\s+(?<id>[0-9a-f]{32})\\((?:OK|\\?)\\)\\s+(?<name>.+?)(?:\\s+\\(Lobby\\))?\\s*$"},
+"actions":{
+"message":{"run":["say -1 {text}"]},
+"kick":{"run":["kick {slot}[ {reason}]"]},
+"ban":{"run":["ban {slot} {time}[ {reason}]","writeBans"],"offline":["addBan {id} {time}[ {reason}]","writeBans"],"time":{"form":"{minutes}","forever":"0"}},
+"unban":{"run":["removeBan {num}","writeBans"]}},
+"lists":{"bans":{"command":"bans","line":"^\\s*(?<num>\\d+)\\s+(?<id>[0-9a-f]{32})\\s+(?<until>perm|-?\\d+)\\s*(?<reason>.*)$"}},
+"missing":{"allow":"unknown","op":"password_chat"},"notes":[]}

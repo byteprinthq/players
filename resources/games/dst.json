@@ -1,0 +1,16 @@
+{"id":"dst","name":"Don't Starve Together","match":{"eggs": ["don.?t ?starve"], "variables": {"SRCDS_APPID": ["343050"], "STEAM_APPID": ["343050"]}, "startup": ["dontstarve_dedicated_server"]},"way":"console",
+"ids":{"label":"Klei ID","pattern":"^KU_[A-Za-z0-9_-]{4,20}$"},
+"strip":"^\\[\\d\\d:\\d\\d:\\d\\d\\]:\\s?",
+"list":{"command":"c_listallplayers()","line":"^\\[\\d+\\]\\s+\\((?<id>KU_[A-Za-z0-9_-]+)\\)\\s+(?<name>.*?)(?:\\s+<[^<>]*>)?\\s*$"},
+"actions":{
+"message":{"run":["c_announce(\"{text}\")"]},
+"kick":{"run":["TheNet:Kick(\"{id}\")"]},
+"ban":{"run":["TheNet:BanForTime(\"{id}\", {time})"],"forever_run":["TheNet:Ban(\"{id}\")"],"time":{"form":"{seconds}","forever":""}},
+"unban":{"edit":"bans","add":false},
+"allow":{"edit":"allow","add":true},"disallow":{"edit":"allow","add":false},
+"op":{"edit":"admins","add":true},"deop":{"edit":"admins","add":false}},
+"lists":{
+"bans":{"files":["DoNotStarveTogether/config/server/blocklist.txt"],"line":"(?<id>KU_[A-Za-z0-9_-]+)","when":"off"},
+"allow":{"files":["DoNotStarveTogether/config/server/whitelist.txt"],"line":"(?<id>KU_[A-Za-z0-9_-]+)","add":"{id}","create":true,"when":"off"},
+"admins":{"files":["DoNotStarveTogether/config/server/adminlist.txt"],"line":"(?<id>KU_[A-Za-z0-9_-]+)","add":"{id}","create":true,"when":"off"}},
+"missing":{},"notes":["dst_shard"]}

@@ -1,0 +1,14 @@
+{"id":"rust","name":"Rust","match":{"eggs": ["^rust\\b"], "variables": {"SRCDS_APPID": ["258550"], "STEAM_APPID": ["258550"]}, "startup": ["RustDedicated"], "images": ["games:rust\\b"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^\\d{17}$"},
+"list":{"command":"playerlist","json":{"id":"SteamID","name":"DisplayName","ping":"Ping","seconds":"ConnectedSeconds"}},
+"actions":{
+"message":{"run":["say {text}"]},
+"kick":{"run":["kick {id} \"{reason}\""]},
+"ban":{"run":["banid {id} \"{name}\" \"{reason}\"[ {time}]","server.writecfg"],"time":{"form":"{hours}","forever":""}},
+"unban":{"run":["unban {id}","server.writecfg"]},
+"op":{"run":["ownerid {id} \"{name}\" \"{reason}\"","server.writecfg"]},
+"deop":{"run":["removeowner {id}","server.writecfg"]}},
+"lists":{
+"bans":{"files":["server/rust/cfg/bans.cfg"],"line":"^banid\\s+(?<id>\\d{17})(\\s+\"(?<name>[^\"]*)\")?(\\s+\"(?<reason>[^\"]*)\")?"},
+"admins":{"files":["server/rust/cfg/users.cfg"],"line":"^ownerid\\s+(?<id>\\d{17})(\\s+\"(?<name>[^\"]*)\")?"}},
+"missing":{"allow":"plugin"},"notes":[]}

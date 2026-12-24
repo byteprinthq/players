@@ -1,0 +1,13 @@
+{"id":"ark-se","name":"ARK: Survival Evolved","match":{"eggs": ["ark.*evolved", "^ark: ?se\\b", "\\bark\\b[:\\s-]*survival(?!.*ascended)", "\\bark\\b(?!.*(ascended|\\bsa\\b))"], "variables": {"SRCDS_APPID": ["376030"], "STEAM_APPID": ["376030"]}, "startup": ["ShooterGameServer"], "images": ["games:ark(?![-\\w])"], "marks": ["ark-se"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^\\d{17}$"},
+"list":{"command":"ListPlayers","line":"^\\s*(?<slot>\\d+)\\. (?<name>.+), (?<id>\\d{17})\\s*$","empty":"No Players Connected"},
+"actions":{
+"message":{"run":["ServerChat {text}"]},
+"kick":{"run":["KickPlayer {id}"]},
+"ban":{"run":["BanPlayer {id}"]},
+"unban":{"run":["UnbanPlayer {id}"]},
+"allow":{"run":["AllowPlayerToJoinNoCheck {id}"]},
+"disallow":{"run":["DisallowPlayerToJoinNoCheck {id}"]},
+"op":{"edit":"admins","add":true},"deop":{"edit":"admins","add":false}},
+"lists":{"admins":{"files":["ShooterGame/Saved/AllowedCheaterSteamIDs.txt"],"line":"^(?<id>\\d{17})","add":"{id}","create":true}},
+"missing":{"banlist":"unknown"},"notes":["noreason","restart_admins"]}

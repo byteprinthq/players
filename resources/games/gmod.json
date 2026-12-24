@@ -1,0 +1,11 @@
+{"id":"gmod","name":"Garry's Mod","match":{"eggs": ["garry", "\\bgmod\\b"], "variables": {"SRCDS_APPID": ["4020"], "STEAM_APPID": ["4020"]}, "startup": ["-game +\"?garrysmod\\b"]},"way":"console",
+"ids":{"label":"Steam ID","pattern":"^(STEAM_[0-5]:[01]:\\d{1,12}|\\[U:\\d:\\d{1,12}\\])$"},
+"list":{"command":"status","header":"^#\\s*userid\\s+name","line":"^#\\s*(?<slot>\\d+)\\s+\"(?<name>.*)\"\\s+(?<id>STEAM_[0-5]:[01]:\\d+|\\[U:\\d:\\d+\\])\\s+[\\d:]+\\s+(?<ping>\\d+)\\s+\\d+\\s+\\S+"},
+"forbid":";",
+"actions":{
+"message":{"run":["say {text}"]},
+"kick":{"run":["kickid {slot}[ \"{reason}\"]"]},
+"ban":{"run":["banid {time} {slot} kick","writeid"],"offline":["banid {time} {id}","writeid"],"time":{"form":"{minutes}","forever":"0"}},
+"unban":{"run":["removeid {id}","writeid"]}},
+"lists":{"bans":{"files":["garrysmod/cfg/banned_user.cfg"]}},
+"missing":{"allow":"none","op":"plugin"},"notes":["ban_noreason"]}

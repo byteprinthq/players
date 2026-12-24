@@ -1,0 +1,10 @@
+{"id":"7dtd","name":"7 Days to Die","match":{"eggs": ["7 ?days", "7dtd", "7d2d"], "variables": {"SRCDS_APPID": ["294420"], "STEAM_APPID": ["294420"]}, "startup": ["7DaysToDie", "startserver\\.sh.*serverconfig"]},"way":"console",
+"ids":{"label":"Platform ID","pattern":"^[A-Za-z]+_[0-9A-Za-z]+$"},
+"list":{"command":"lp","count":"Total of (?<count>\\d+) in the game","line":"(?:^|\\s)\\d+\\. id=(?<slot>\\d+), (?<name>.+?), pos=\\(.*?pltfmid=(?<id>[A-Za-z]+_[0-9A-Za-z]+),(?:.*?ping=(?<ping>\\d+))?"},
+"actions":{
+"message":{"run":["say \"{text}\""]},
+"kick":{"run":["kick {slot}[ \"{reason}\"]"]},
+"ban":{"run":["ban add {id} {time} \"{reason}\""],"time":{"form":"{hours} hours","forever":"10 years"}},
+"unban":{"run":["ban remove {id}"]}},
+"lists":{"bans":{"command":"ban list"}},
+"missing":{"allow":"unknown","op":"unknown"},"notes":[]}

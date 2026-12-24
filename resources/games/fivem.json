@@ -1,0 +1,7 @@
+{"id":"fivem","name":"FiveM","match":{"eggs": ["fivem", "redm"], "variables": {"FIVEM_LICENSE": [], "CFX_LICENSE": [], "TXHOST_GAME_NAME": ["fivem", "redm"]}, "startup": ["FXServer|citizenfx|cfx-server|sv_licenseKey|run\\.sh .*\\+exec server\\.cfg"], "images": ["games:(fivem|redm)\\b"], "marks": ["fivem", "redm"]},"way":"fivem",
+"connect":{"files":["server.cfg","txData/server.cfg","server-data/server.cfg"]},
+"list":{"command":"status"},
+"actions":{
+"message":{"run":["say {text}"]},
+"kick":{"run":["clientkick {slot}[ {reason}]"]}},
+"lists":{},"missing":{"ban":"txadmin","allow":"txadmin","op":"txadmin"},"notes":["rconlog"]}

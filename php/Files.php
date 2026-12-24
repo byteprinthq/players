@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Players;
+
+use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Facades\Daemon;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Services\Daemon\DaemonConnection;
+
+/** The files of one server, through its node, never more than the memory can hold. */
+final class Files
+{
+    /** @var array<string, array<string, array{size: int, changed: int, folder: bool}>|null> folders seen before */
+    private array $seen = [];
+
+    public function __construct(private readonly Server $server) {}
+
+    /** @return array<string, array{size: int, changed: int, folder: bool}>|null name => facts; empty when it is not there, null when it is too long to read */
+    public function in(string $folder): ?array
+    {
+        $folder = '/'.trim($folder, '/');
+        if (array_key_exists($folder, $this->seen)) {
+            return $this->seen[$folder];
+        }
+        if (! $this->folder($folder)) {
+            return [];
+        }
+        $body = $this->fetch('list-directory', ['directory' => $folder], 8_000_000, $cut);
+        if ($cut) {
+            return $this->seen[$folder] = null;
+        }
+        $all = [];
+        foreach ((array) json_decode($body ?? '[]', true, 8) as $one) {
+            if (is_array($one) && is_string($one['name'] ?? null)) {
+                $all[$one['name']] = ['size' => (int) ($one['size'] ?? 0), 'changed' => (int) strtotime((string) ($one['modified'] ?? '')), 'folder' => ($one['file'] ?? true) === false];
+            }
+        }
+
+        return $this->seen[$folder] = $all;
+    }
+
+    /**
+     * Whether a folder is there. The node writes an error into its log for each folder it is asked for in vain, so the one above is asked.
+     */
+    private function folder(string $folder): bool
+    {
+        if ($folder === '/') {
+            return true;
+        }
+        $beside = $this->in(dirname($folder));
+
+        return $beside === null || ($beside[basename($folder)]['folder'] ?? false);
+    }
+
+    /** Null when the file is not there. Too large or not readable is said as a Refused with the name of the file. */
+    public function read(string $path, int $most): ?string
+    {
+        $folder = str_replace('\\', '/', dirname($path));
+        if (! $this->folder($folder)) {
+            return null;
+        }
+        // Not for the folders with a file for each person: they can hold thousands.
+        if (! in_array(basename($folder), ['data', 'playerdata', 'stats'], true) && ($all = $this->in($folder)) !== null) {
+            if (! isset($all[basename($path)])) {
+                return null;
+            }
+            // The node would answer with nonsense.
+            if ($all[basename($path)]['folder']) {
+                throw new Refused('unread', 502, basename($path));
+            }
+        }
+        $body = $this->fetch('contents', ['file' => $path], $most, $cut);
+
+        return $cut ? throw new Refused('large', 422, basename($path)) : $body;
+    }
+
+    /**
+     * Hands over the lines of a log, packed or not, until it ends or a limit is reached.
+     *
+     * @param  callable(string): void  $line
+     * @return bool whether all of it was read
+     */
+    public function lines(string $path, callable $line, int $most, float $until): bool
+    {
+        $body = $this->open('contents', ['file' => $path])?->toPsrResponse()->getBody();
+        $rest = '';
+        $read = 0;
+        $unpack = null;
+        while ($body !== null && ! $body->eof()) {
+            $part = $body->read(8192);
+            if ($read === 0 && str_starts_with($part, "\x1f\x8b")) {
+                $unpack = inflate_init(ZLIB_ENCODING_GZIP);
+            }
+            foreach ($unpack ? str_split($part, 1024) : [$part] as $piece) {
+                $text = $unpack ? @inflate_add($unpack, $piece) : $piece;
+                if ($text === false) {
+                    return false;
+                }
+                $read += strlen($text) + 1;
+                $lines = explode("\n", $rest.$text);
+                $rest = array_pop($lines);
+                $rest = strlen($rest) > 100_000 ? '' : $rest;
+                array_walk($lines, fn (string $one) => $line($one));
+                if ($read > $most || microtime(true) > $until) {
+                    $body->close();
+
+                    return false;
+                }
+            }
+        }
+        if ($rest !== '') {
+            $line($rest);
+        }
+
+        return true;
+    }
+
+    /** Forgets which files were seen, before something is decided for good. */
+    public function forget(): void
+    {
+        $this->seen = [];
+    }
+
+    /**
+     * Writes and looks whether it arrived. If not, the old contents come back, unless somebody else has the file by now.
+     *
+     * @param  callable(): bool  $ours
+     */
+    public function replace(string $path, string $new, ?string $old, callable $ours): void
+    {
+        $files = Daemon::server($this->server)->files();
+        $files->putContent($path, $new);
+        $this->forget();
+        try {
+            $there = $this->read($path, strlen($new) + 1024);
+        } catch (Refused) {
+            $there = null;
+        }
+        if ($there !== $new && $ours()) {
+            if ($old !== null) {
+                $files->putContent($path, $old);
+            }
+            throw new Refused('not_written', 502, basename($path));
+        }
+    }
+
+    /** @param  array<string, string>  $query */
+    private function fetch(string $what, array $query, int $most, ?bool &$cut = false): ?string
+    {
+        $cut = false;
+        $answer = $this->open($what, $query)?->toPsrResponse();
+        if ($answer === null) {
+            return null;
+        }
+        $body = $answer->getBody();
+        $all = '';
+        while (! $body->eof()) {
+            $all .= $body->read(65_536);
+            if (strlen($all) > $most) {
+                $body->close();
+                $cut = true;
+
+                return null;
+            }
+        }
+        // When the disk fails in the middle, the node has said the size already and sends less. Half a file must not be taken for a whole one.
+        $size = $answer->hasHeader('Content-Encoding') ? '' : $answer->getHeaderLine('Content-Length');
+        if ($what === 'contents' && ctype_digit($size) && (int) $size !== strlen($all)) {
+            throw new Refused('unread', 502, basename((string) reset($query)));
+        }
+
+        return $all;
+    }
+
+    /** @param  array<string, string>  $query */
+    private function open(string $what, array $query): ?\Illuminate\Http\Client\Response
+    {
+        try {
+            // As a stream, so that a huge file is not taken into the memory before its size is known.
+            return DaemonConnection::forNode($this->server->node)->request('GET', "/api/servers/{$this->server->uuid}/files/$what", ['query' => $query, 'stream' => true]);
+        } catch (DaemonConnectionException $problem) {
+            $path = (string) reset($query);
+            $about = in_array($problem->getStatusCode(), [400, 403, 404, 500], true);
+            if ($about && ($path === '/' ? $problem->getStatusCode() === 404 : $this->missing($path))) {
+                return null;
+            }
+            // The node answers, only this one cannot be read.
+            throw $about && $path !== '/' ? new Refused('unread', 502, basename($path)) : $problem;
+        }
+    }
+
+    /** The node says 500 instead of 404 when something in a folder is not there. The folder above knows. */
+    private function missing(string $path): bool
+    {
+        $path = trim($path, '/');
+        if ($path === '') {
+            return false;
+        }
+        $beside = $this->in('/'.ltrim(dirname("/$path"), '/\\'));
+
+        return $beside !== null && ! isset($beside[basename($path)]);
+    }
+}

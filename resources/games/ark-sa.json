@@ -1,0 +1,11 @@
+{"id":"ark-sa","name":"ARK: Survival Ascended","match":{"eggs": ["ark.*ascended", "^asa\\b", "^ark: ?sa\\b"], "variables": {"SRCDS_APPID": ["2430930"], "STEAM_APPID": ["2430930"]}, "startup": ["ArkAscendedServer|AsaServer|ark_ascended|ShooterGame/Binaries/Win64"], "images": ["games:(ark-?ascended|asa)\\b"], "marks": ["ark-sa"]},"way":"console",
+"ids":{"label":"EOS ID","pattern":"^[0-9a-f]{32}$"},
+"list":{"command":"ListPlayers","line":"^\\s*(?<slot>\\d+)\\.\\s*(?<name>.+?),\\s*(?<id>[0-9a-f]{32})\\s*$","empty":"No Players Connected"},
+"actions":{
+"message":{"run":["ServerChat {text}"]},
+"kick":{"run":["KickPlayer {id}"]},
+"ban":{"run":["BanPlayer {id}"]},
+"unban":{"run":["UnbanPlayer {id}"]},
+"allow":{"run":["AllowPlayerToJoinNoCheck {id}"]},
+"disallow":{"run":["DisallowPlayerToJoinNoCheck {id}"]}},
+"lists":{},"missing":{"op":"unknown","banlist":"unknown"},"notes":["noreason"]}

@@ -1,0 +1,11 @@
+{"id":"zomboid","name":"Project Zomboid","match":{"eggs": ["zomboid"], "variables": {"SRCDS_APPID": ["380870"], "STEAM_APPID": ["380870"]}, "startup": ["ProjectZomboid", "zombie\\.network\\.GameServer", "start-server\\.sh.*-servername"], "marks": ["zomboid", "project-zomboid"]},"way":"console",
+"list":{"command":"players","header":"Players connected \\((?<count>\\d+)\\)","count":"Players connected \\((?<count>\\d+)\\)","line":"^-(?<name>.+?)\\s*$"},
+"actions":{
+"message":{"run":["servermsg \"{text}\""]},
+"kick":{"run":["kickuser \"{name}\"[ -r \"{reason}\"]"]},
+"ban":{"run":["banuser \"{name}\"[ -r \"{reason}\"]"]},
+"unban":{"run":["unbanuser \"{name}\""]},
+"disallow":{"run":["removeuserfromwhitelist \"{name}\""]},
+"op":{"run":["setaccesslevel \"{name}\" \"admin\""]},
+"deop":{"run":["setaccesslevel \"{name}\" \"none\""]}},
+"lists":{},"missing":{"allow":"password","banlist":"database","adminlist":"database"},"notes":[]}
