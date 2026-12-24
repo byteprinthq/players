@@ -37,6 +37,15 @@ final class Files
                 $all[$one['name']] = ['size' => (int) ($one['size'] ?? 0), 'changed' => (int) strtotime((string) ($one['modified'] ?? '')), 'folder' => ($one['file'] ?? true) === false];
             }
         }
+        // A write that broke off between its two steps left only the file it had moved away. It goes back.
+        foreach (array_keys($all) as $name) {
+            $name = (string) $name;
+            if (str_ends_with($name, '.byp-old') && ! isset($all[$was = substr($name, 0, -8)])) {
+                Daemon::server($this->server)->files()->renameFiles('/', [['from' => ltrim("$folder/$name", '/'), 'to' => ltrim("$folder/$was", '/')]]);
+                $all[$was] = $all[$name];
+                unset($all[$name]);
+            }
+        }
 
         return $this->seen[$folder] = $all;
     }
@@ -124,26 +133,59 @@ final class Files
     }
 
     /**
-     * Writes and looks whether it arrived. If not, the old contents come back, unless somebody else has the file by now.
+     * Writes beside the file, looks whether it arrived whole, and only then puts it in its place. The old one stays otherwise.
      *
-     * @param  callable(): bool  $ours
+     * @param  callable(): void  $last  asked right before the old one is moved away, and may still refuse
      */
-    public function replace(string $path, string $new, ?string $old, callable $ours): void
+    public function replace(string $path, string $new, ?string $old, callable $last): void
     {
         $files = Daemon::server($this->server)->files();
-        $files->putContent($path, $new);
+        // Beside it first: on a full disk the node leaves a cut file, and that must not be the list itself.
+        $beside = "$path.byp-new";
+        $aside = "$path.byp-old";
+        try {
+            $files->putContent($beside, $new);
+        } catch (DaemonConnectionException) {
+            // A full disk answers like any other fault. Whether the node still answers is seen by reading.
+        }
         $this->forget();
         try {
-            $there = $this->read($path, strlen($new) + 1024);
+            $there = $this->read($beside, strlen($new) + 1024);
         } catch (Refused) {
             $there = null;
         }
-        if ($there !== $new && $ours()) {
-            if ($old !== null) {
-                $files->putContent($path, $old);
-            }
+        if ($there !== $new) {
+            rescue(fn () => $files->deleteFiles('/', [ltrim($beside, '/')]), report: false);
+            $this->forget();
             throw new Refused('not_written', 502, basename($path));
         }
+        // Several questions to the node have passed since the file was read. In that time somebody may have changed it.
+        try {
+            $last();
+            $this->forget();
+            if ($this->read($path, strlen((string) $old) + 1024) !== $old) {
+                throw new Refused('list_changed', 409);
+            }
+        } catch (Refused $problem) {
+            rescue(fn () => $files->deleteFiles('/', [ltrim($beside, '/')]), report: false);
+            throw $problem->getMessage() === 'large' ? new Refused('list_changed', 409) : $problem;
+        }
+        if ($old !== null) {
+            rescue(fn () => $files->deleteFiles('/', [ltrim($aside, '/')]), report: false);
+            $files->renameFiles('/', [['from' => ltrim($path, '/'), 'to' => ltrim($aside, '/')]]);
+        }
+        try {
+            $files->renameFiles('/', [['from' => ltrim($beside, '/'), 'to' => ltrim($path, '/')]]);
+        } catch (DaemonConnectionException $problem) {
+            if ($old !== null) {
+                $files->renameFiles('/', [['from' => ltrim($aside, '/'), 'to' => ltrim($path, '/')]]);
+            }
+            throw $problem;
+        }
+        if ($old !== null) {
+            rescue(fn () => $files->deleteFiles('/', [ltrim($aside, '/')]), report: false);
+        }
+        $this->forget();
     }
 
     /** @param  array<string, string>  $query */

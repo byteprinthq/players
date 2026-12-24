@@ -409,7 +409,22 @@ try {
             $state('running');
         }
     }]));
-    $is('started meanwhile', [200, 'file', null], [$do(['action' => 'op', 'name' => 'Benno', 'level' => 2]), $json('how'), $json('ok')]);
+    $lines = $count();
+    $is('started meanwhile: not written', [409, 'started'], [$do(['action' => 'op', 'name' => 'Benno', 'level' => 2]), $json('stop')]);
+    Daemon::swap($real);
+    $is('started meanwhile: the list is as it was, and nothing is logged', ['[]', $lines], [trim($files->getContent('/ops.json')), $count()]);
+    $daemon->power('stop');
+    $is('off before the next try', true, $state('offline'));
+    // It starts right after the file took its place: that is told, as not sure.
+    $started = false;
+    Daemon::swap(new Between($real, after: ['renameFiles' => function (?string $root, array $moves) use ($daemon, $state, &$started): void {
+        if (! $started && str_ends_with($moves[0]['from'], '.byp-new')) {
+            $started = true;
+            $daemon->power('start');
+            $state('running');
+        }
+    }]));
+    $is('started right after', [200, 'file', null], [$do(['action' => 'op', 'name' => 'Benno', 'level' => 2]), $json('how'), $json('ok')]);
     Daemon::swap($real);
     $is('logged as not sure', ['server:players.op-meanwhile', 'Benno'], [$newest()->event, $newest()->properties['name'] ?? null]);
     $daemon->power('stop');
@@ -436,6 +451,28 @@ try {
     $is('not written whole', [502, 'not_written'], [$do(['action' => 'op', 'name' => 'Benno', 'level' => 2]), $json('stop')]);
     Daemon::swap($real);
     $is('the old one is back', '[]', $files->getContent('/ops.json'));
+    // Somebody else changes the list while the new one is written beside it: theirs stays.
+    $theirs = '[{"uuid":"'.$alma.'","name":"Alma","level":1,"bypassesPlayerLimit":false}]';
+    Daemon::swap(new Between($real, after: ['putContent' => function () use ($files, $theirs): void {
+        $files->putContent('/ops.json', $theirs);
+    }]));
+    $is('changed in between', [409, 'list_changed'], [$do(['action' => 'op', 'name' => 'Benno', 'level' => 2]), $json('stop')]);
+    Daemon::swap($real);
+    $is('their list stays, nothing beside it', [$theirs, false], [$files->getContent('/ops.json'), in_array('ops.json.byp-new', array_column($files->getDirectory('/'), 'name'), true)]);
+    // It breaks off between the two steps, as when the node dies there: only the moved file is left, and the next look puts it back.
+    $files->putContent('/ops.json', '[]');
+    $moves = 0;
+    Daemon::swap(new Between($real, before: ['renameFiles' => function () use (&$moves): void {
+        if (++$moves > 1) {
+            throw new DaemonConnectionException(new RuntimeException('gone'));
+        }
+    }]));
+    $is('broke off in between', 502, $do(['action' => 'op', 'name' => 'Benno', 'level' => 2]));
+    Daemon::swap($real);
+    $is('only the moved one is left', false, in_array('ops.json', array_column($files->getDirectory('/'), 'name'), true));
+    $fresh();
+    $ask($viewer, 'GET', '');
+    $is('the next look puts it back', '[]', trim($files->getContent('/ops.json')));
 
     // While it runs. The pretended game itself stumbles over a damaged row.
     $files->putContent('/usercache.json', json_encode([['name' => 'Alma', 'uuid' => $alma], ['name' => 'Benno', 'uuid' => $benno]]));

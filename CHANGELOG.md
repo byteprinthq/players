@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- A full disk can no longer cut a list such as the whitelist: it is written beside the old one first. The page says that the disk is full instead of "node"
+- A list that changed, or a server that started, while it was being written is not overwritten; a write that broke off in the middle is put right at the next look
+
 ## 1.1.0
 
 - Minecraft 26.4 (Paper) writes "System chat:" before its messages: who came and went and the answers to commands are read again.

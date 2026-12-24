@@ -151,7 +151,12 @@ final class Lists
                 throw new Refused('between');
             }
             // Once it runs the file is the server's: old contents are not put back over what it wrote.
-            $this->files->replace("/$file", $new, $old, $this->off(...));
+            $this->files->replace("/$file", $new, $old, function (): void {
+                // Running by now, it holds the lists in memory and would write over ours. The next press goes by the console.
+                if (! $this->off()) {
+                    throw new Refused('started', 409);
+                }
+            });
             $this->started = ! $this->off();
         });
     }
