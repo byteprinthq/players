@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- The README says more clearly when Plans keeps a game of your own closed
+
 ## 1.1.2
 
 - Every page of the panel starts faster: the addresses of Players are only read when somebody asks for them

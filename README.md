@@ -146,7 +146,7 @@ Admin, Extensions, Players, "Your own games": a JSON list. It may only use the c
 }]
 ```
 
-Placeholders: `{name}` `{id}` `{slot}` `{reason}` `{text}` `{time}`. A part in `[brackets]` is left out when a value in it is empty. `line` is a regular expression with the groups `name`, `id`, `slot`, `ping`. With Plans installed, Players is closed for an egg Plans does not recognise: open it in the admin area, Plans, for that egg. An administrator still finds the page in that server's menu, and it says the same. Values can never start a second command: quotes, backslashes and line breaks are refused, as are the signs named in `forbid`.
+Placeholders: `{name}` `{id}` `{slot}` `{reason}` `{text}` `{time}`. A part in `[brackets]` is left out when a value in it is empty. `line` is a regular expression with the groups `name`, `id`, `slot`, `ping`. With Plans installed, an egg that Plans does not recognise has Players closed, also when your list describes its game. Open it under Admin, Plans, for that egg. Until then an administrator still finds Players in that server's menu, and the page says where to open it. Values can never start a second command: quotes, backslashes and line breaks are refused, as are the signs named in `forbid`.
 
 ## Install
 
