@@ -27,7 +27,10 @@ final class PlayersProvider extends ExtensionProvider
             'moderate' => (string) trans('ext-players::settings.right_moderate'),
             'operator' => (string) trans('ext-players::settings.right_operator'),
         ]);
-        $this->registerApiRoutes();
+        // Only for our own addresses: routes nobody asks for make every page of the panel slower.
+        if (OwnRoutes::needed($this->id())) {
+            $this->registerApiRoutes();
+        }
         // The menu of every server asks this: it goes along with the panel's own answer.
         Along::with($this->id(), PlayersController::known(...));
         $this->registerSchedule(fn (Schedule $schedule) => $schedule->call(Timed::lift(...))->everyMinute()->name('players:lift')->withoutOverlapping(5));

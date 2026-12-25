@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Every page of the panel starts faster: the addresses of Players are only read when somebody asks for them
+- The README says which tables stay when it is removed, and how to delete them
+
 ## 1.1.1
 
 - A full disk can no longer cut a list such as the whitelist: it is written beside the old one first. The page says that the disk is full instead of "node"

@@ -219,7 +219,8 @@ To see who is on, the panel also connects to the server's own address and port, 
 
     byp remove players
 
-It leaves nothing on the servers, and its three tables (ends of bans, people seen, history and notes) go with it. What you changed (bans, whitelist, operators) belongs to the server and stays. A ban for a time that was made while the server ran then has no end any more: lift those first.
+It leaves nothing on the servers. Its three tables (ends of bans, people seen, history and notes) stay in the panel's database and are used again after a
+new install. `DROP TABLE plrs_bans, plrs_seen, plrs_log;` and `DELETE FROM migrations WHERE migration LIKE '%_create_plrs_%';` remove them. What you changed (bans, whitelist, operators) belongs to the server and stays. A ban for a time that was made while the server ran then has no end any more: lift those first.
 
 ## Build it yourself
 
