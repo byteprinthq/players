@@ -58,7 +58,7 @@ final class PlayersController
     {
         $user = $request->user();
         abort_unless(Rights::sees($user, $server), 403);
-        $asked = $request->validate(['search' => 'nullable|string|max:64', 'show' => 'nullable|in:all,online,allowed,ops,banned', 'sort' => 'nullable|in:seen,name', 'page' => 'nullable|integer|min:1|max:10000']);
+        $asked = $request->validate(['search' => 'nullable|string|max:64', 'show' => 'nullable|in:all,online,offline,allowed,ops,banned', 'sort' => 'nullable|in:seen,name', 'page' => 'nullable|integer|min:1|max:10000']);
         if (($profile = Profiles::of($server)) !== null) {
             return OthersController::index($request, $server, $profile);
         }
@@ -70,7 +70,7 @@ final class PlayersController
         $known = People::of($server, $game);
         $online = Online::of($server, $game, $state);
         $people = self::together($known['people'], $online['people'], $game->bedrock());
-        $is = ['all' => fn (array $one): bool => true, 'online' => fn (array $one): bool => $one['online'], 'allowed' => fn (array $one): bool => $one['allowed'],
+        $is = ['all' => fn (array $one): bool => true, 'online' => fn (array $one): bool => $one['online'], 'offline' => fn (array $one): bool => ! $one['online'], 'allowed' => fn (array $one): bool => $one['allowed'],
             'ops' => fn (array $one): bool => $one['op'] !== null, 'banned' => fn (array $one): bool => $one['ban'] !== null];
         $counts = array_map(fn (callable $test): int => count(array_filter($people, $test)), $is);
         $search = mb_strtolower(trim((string) ($asked['search'] ?? '')));
@@ -114,7 +114,7 @@ final class PlayersController
         if ($person['id'] !== null && ($person['played'] || $known['cut'])) {
             foreach (['data' => 'dat', 'stats' => 'json'] as $what => $ending) {
                 try {
-                    $file = $this->newest($files, $game->folders($what), "{$person['id']}.$ending", 2_000_000);
+                    $file = $files->newest($game->folders($what), "{$person['id']}.$ending", 2_000_000);
                     if ($file !== null) {
                         $what === 'data' ? $body = Body::read($file) : $statistics = Body::statistics($file) ?? throw new RuntimeException('Not statistics');
                     }
@@ -127,18 +127,80 @@ final class PlayersController
         }
         if ($person['name'] === null && $person['id'] !== null) {
             $person['name'] = $body['name'] ?? Mojang::look($person['id'])['name'] ?? null;
-            $person['name'] !== null && People::learn($person['id'], $person['name']);
+            $person['name'] !== null && People::learn($server, $person['id'], $person['name']);
         }
         if ($body !== null) {
             $body = array_diff_key($body, ['name' => 1, 'version' => 1], $items ? [] : ['worn' => 1, 'hotbar' => 1, 'pack' => 1, 'ender' => 1]);
         }
 
+        $start = $game->start($server);
+        $can = Rights::of($user, $server, $state);
+        // Only where the server has a plugin for it: the game has no command that lets people fly.
+        if (! $start['fly']) {
+            $can['actions'] = array_values(array_diff($can['actions'], ['fly']));
+            $can['closed'] = array_values(array_diff($can['closed'], ['fly']));
+        }
+
         return new JsonResponse([
-            'game' => $game->kind, 'state' => $state, 'person' => $person, 'body' => $body, 'statistics' => $statistics, 'unreadable' => $problem === true,
+            'desk' => self::desk($game, $start), 'game' => $game->kind, 'state' => $state, 'person' => $person, 'body' => $body, 'statistics' => $statistics, 'unreadable' => $problem === true,
             'visits' => $person['name'] !== null && ! $game->bedrock() ? (new History($server))->person($person['name'], $state === 'running') : [],
-            'level' => $game->level(), 'spawn' => $game->start($server)['spawn'] !== null, 'names' => array_values(array_filter(array_column($online['people'], 'name'))),
-            'can' => Rights::of($user, $server, $state),
+            'level' => $game->level(), 'spawn' => $start['spawn'] !== null, 'names' => array_values(array_filter(array_column($online['people'], 'name'))),
+            'can' => $can,
         ]);
+    }
+
+    /**
+     * What this version of the game can do, so that the page offers nothing else.
+     *
+     * @param  array<string, mixed>  $start
+     * @return array<string, mixed>
+     */
+    private static function desk(Game $game, array $start): array
+    {
+        [$bedrock, $version] = [$game->bedrock(), $start['version']];
+
+        return [
+            // Whether the server can be asked how somebody is now.
+            'live' => ! $bedrock && $version >= 1519 && Rules::get('live'),
+            'worlds' => $start['worlds'], 'border' => $start['border'], 'low' => $bedrock || $version >= 2860 ? -64 : 0,
+            // Damage by any number, or only in the three steps of the effect.
+            'exact' => $bedrock || Commands::hurts($version),
+            'points' => ! $bedrock && $version >= 1519,
+            'forever' => ! $bedrock && $version >= 3337,
+            // The number of a named or enchanted thing can only be changed since 1.20.5.
+            'counts' => $version >= 3837, 'plugins' => $game->plugins,
+        ];
+    }
+
+    /** How somebody is right now. Asks the server's console, so only while the page is open and looked at. */
+    public function live(Request $request, Server $server, ReadsServerState $states): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(Rights::sees($user, $server), 403);
+        $asked = $request->validate(['who' => 'required|string|max:64', 'fresh' => 'nullable|boolean']);
+        abort_if(Profiles::of($server) !== null, 404);
+        $game = Game::of($server);
+        abort_if($game->kind === null, 404);
+        if ($states->read($server)->state !== 'running') {
+            return new JsonResponse(['why' => 'offline']);
+        }
+        $name = $asked['who'];
+        if (! Names::fits($name, false)) {
+            // By the id: only a name goes into a command.
+            $name = self::pick(People::of($server, $game)['people'], $name)['name'] ?? '';
+        }
+        if (! Names::fits((string) $name, false)) {
+            return new JsonResponse(['why' => 'name']);
+        }
+        $items = Rights::may($user, $server, 'inventory');
+        $state = Live::of($server, $game, $name, $items, (bool) ($asked['fresh'] ?? false));
+        if (is_string($state)) {
+            return new JsonResponse(['why' => $state]);
+        }
+        // What the console was not asked stays as the file says it.
+        $state['body'] = array_diff_key($state['body'], array_flip(['name', 'version', 'first', 'last', 'health_most', ...($items ? [] : ['worn', 'hotbar', 'pack', 'ender'])]));
+
+        return new JsonResponse($state);
     }
 
     /** Faces for the people on the page. New ones a few at a time; the page asks again for the rest. */
@@ -227,30 +289,18 @@ final class PlayersController
         foreach ($people as $n => $one) {
             if ($one['name'] === null && $one['played'] && $left-- > 0) {
                 try {
-                    $file = $this->newest(new Files($server), $game->folders('data'), "{$one['id']}.dat", 2_000_000);
+                    $file = (new Files($server))->newest($game->folders('data'), "{$one['id']}.dat", 2_000_000);
                     $name = $file === null ? null : Body::read($file)['name'];
                 } catch (RuntimeException) {
                     continue;
                 }
                 if ($name !== null) {
                     $people[$n]['name'] = $name;
-                    People::learn($one['id'], $name);
+                    People::learn($server, $one['id'], $name);
                 }
             }
         }
 
         return $people;
-    }
-
-    /** The first folder that has the file: the new place, then the old one. @param  list<string>  $folders */
-    private function newest(Files $files, array $folders, string $name, int $most): ?string
-    {
-        foreach ($folders as $folder) {
-            if (($file = $files->read("$folder/$name", $most)) !== null && $file !== '') {
-                return $file;
-            }
-        }
-
-        return null;
     }
 }

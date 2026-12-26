@@ -49,6 +49,7 @@ export interface Other {
     features: Partial<Record<Act, Feature>>;
     missing: Record<string, string>;
     notes: string[];
+    page?: string;
     times: number[];
     can: { note: boolean };
 }

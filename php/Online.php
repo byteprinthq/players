@@ -27,6 +27,12 @@ final class Online
         }
     }
 
+    /** What the last question found, without asking and without waiting. @return array{people: list<array{name: string, id: string|null}>, ...}|null */
+    public static function known(Server $server): ?array
+    {
+        return Cache::get("players:$server->uuid:online");
+    }
+
     public static function forget(Server $server): void
     {
         Cache::forget("players:$server->uuid:online");

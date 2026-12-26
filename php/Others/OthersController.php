@@ -13,6 +13,7 @@ use Players\Refused;
 use Players\Rights;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use Pterodactyl\Facades\Activity;
+use Pterodactyl\Facades\Extensions;
 use Pterodactyl\Models\Server;
 
 /** The routes for games with a profile, and the notes and history of every game. */
@@ -27,6 +28,10 @@ final class OthersController
 
             $games = new Games($server, $profile);
             $view = $games->view($user, $state, $request->boolean('quick'));
+            // A game with a page of its own: the way there, for whoever may open it.
+            if (($profile['id'] ?? '') === 'factorio' && Extensions::isAvailable('factorio') && $user->can('ext.factorio.view', $server)) {
+                $view['page'] = 'factorio';
+            }
             $answer = new JsonResponse($view);
             $request->boolean('quick') || $games->noted($view);
 

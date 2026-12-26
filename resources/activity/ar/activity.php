@@ -23,6 +23,19 @@ $done = [
     'say' => 'أُرسلت رسالة إلى الجميع: :text',
     'note' => 'كُتبت ملاحظة عن :name',
     'note-gone' => 'حُذفت ملاحظة عن :name',
+    'place' => 'نقل :name إلى :place',
+    'damage' => 'آذى :name بمقدار :amount',
+    'starve' => 'جوّع :name',
+    'kill' => 'قتل :name',
+    'xp' => 'غيّر خبرة :name بمقدار :amount :unit',
+    'protect-on' => 'جعل إيذاء :name غير ممكن',
+    'protect-off' => 'جعل إيذاء :name ممكنًا من جديد',
+    'fly-on' => 'سمح لـ :name بالطيران',
+    'fly-off' => 'لم يعد يسمح لـ :name بالطيران',
+    'save' => 'حفظ العوالم',
+    'take' => 'أخذ :count من :item من :name',
+    'amount' => 'غيّر عدد :item لدى :name إلى :count',
+    'put' => 'وضع :count من :item في حقيبة :name',
 ];
 
 // The same sentences for what nobody confirmed.

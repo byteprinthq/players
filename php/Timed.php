@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Players;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Players\Others\Games;
+use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use Pterodactyl\Facades\Activity;
 use Pterodactyl\Facades\Daemon;
 use Pterodactyl\Models\Server;
@@ -17,6 +20,9 @@ use Throwable;
 final class Timed
 {
     public const string FILE = 'banned-players.json';
+
+    /** So many of each kind are looked at in one go. */
+    private const int MOST = 2000;
 
     /** @param  array{id: string|null, name: string|null}  $who */
     public static function keep(Server $server, array $who, int $until, string $created): void
@@ -71,25 +77,66 @@ final class Timed
         return $people;
     }
 
-    /** Every minute. */
-    public static function lift(): void
+    /** Whether a ban of any game is over and has to be lifted. */
+    public static function waits(): bool
     {
-        $until = microtime(true) + 45;
-        foreach (DB::table('plrs_bans')->where('next_at', '<=', time())->orderBy('next_at')->limit(100)->get() as $row) {
-            if (microtime(true) > $until) {
+        return rescue(fn (): bool => DB::selectOne('select exists(select 1 from plrs_bans where next_at <= ?) or exists(select 1 from plrs_log where lift_at <= ?) as waits', [time(), time()])->waits == 1, false, false);
+    }
+
+    /**
+     * What is over now, of all games: those that wait for the first time before those that failed already, so that a node that is away never
+     * stands in front of the others. Whatever is not reached within the time is still there a minute later.
+     */
+    public static function run(int $seconds = 30): void
+    {
+        $end = microtime(true) + $seconds;
+        $due = [];
+        foreach (['plrs_bans' => 'next_at', 'plrs_log' => 'lift_at'] as $table => $column) {
+            foreach (DB::table($table)->where($column, '<=', time())->orderByRaw('tries > 0')->orderBy($column)->orderBy('id')->limit(self::MOST)->get() as $row) {
+                $due[] = [$table, $column, $row];
+            }
+        }
+        usort($due, fn (array $a, array $b): int => [$a[2]->tries > 0, $a[2]->{$a[1]}] <=> [$b[2]->tries > 0, $b[2]->{$b[1]}]);
+        $silent = $spent = [];
+        foreach ($due as [$table, $column, $row]) {
+            $start = microtime(true);
+            if ($start >= $end) {
                 return;
             }
-            // Later and later, up to every 15 minutes, as long as the node is away. It is never given up.
-            DB::table('plrs_bans')->where('id', $row->id)->update(['next_at' => time() + min(900, 60 * 2 ** min(4, (int) $row->tries)), 'tries' => min(1000, $row->tries + 1)]);
+            $server = Server::query()->find($row->server_id);
+            $node = (int) $server?->node_id;
+            // One node may not use up the time of all: the rest of its bans comes in the next minute.
+            if (($spent[$node] ?? 0) > $seconds / 3) {
+                continue;
+            }
+            // Later and later, up to every 15 minutes, as long as it does not work. It is never given up. Written before the work and only by
+            // whoever finds it as it was: neither a worker that dies nor a second one does it twice.
+            $later = time() + min(900, 60 * 2 ** min(4, (int) $row->tries));
+            $mine = DB::table($table)->where('id', $row->id)->where($column, $row->{$column})->update([$column => $later, 'tries' => min(1000, $row->tries + 1)]);
+            if ($mine === 0 || $server === null || isset($silent[$node])) {
+                continue;
+            }
+            // More time for what did not get done in the time before.
+            Files::$until = min($end, $start + 10 * min(3, 1 + $row->tries));
             try {
-                $server = Server::query()->find($row->server_id);
-                if ($server !== null && self::over($server, $row)) {
+                if ($table === 'plrs_log') {
+                    Games::lift($server, $row);
+                } elseif (self::over($server, $row)) {
                     DB::table('plrs_bans')->where('id', $row->id)->delete();
                 }
             } catch (Refused) {
-                // Starting, stopping, or a damaged list: at another time.
+                // Starting, stopping, too slow, or a damaged list: at another time.
+            } catch (DaemonConnectionException $problem) {
+                // No answer at all: its other bans do not wait for the same silence again.
+                if ($problem->getPrevious() instanceof ConnectionException) {
+                    $silent[$node] = true;
+                }
+                (int) $row->tries === 0 && report($problem);
             } catch (Throwable $problem) {
                 (int) $row->tries === 0 && report($problem);
+            } finally {
+                Files::$until = null;
+                $spent[$node] = ($spent[$node] ?? 0) + microtime(true) - $start;
             }
         }
     }

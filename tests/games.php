@@ -427,17 +427,47 @@ try {
         }
     }
 
+    // The way to the game's own page: only where that extension runs, and only for whoever may open it.
+    $become('Factorio');
+    $ask($admin, 'GET', '');
+    $is('no way to a page that is not there', Extensions::isAvailable('factorio') ? 'factorio' : null, $json('page'));
+    $repository = Extensions::getFacadeRoot();
+    Extensions::swap(new class($repository)
+    {
+        public function __construct(private readonly object $real) {}
+
+        public function isAvailable(string $id): bool
+        {
+            return $id === 'factorio' || $this->real->isAvailable($id);
+        }
+
+        public function __call(string $name, array $with): mixed
+        {
+            return $this->real->$name(...$with);
+        }
+    });
+    // Only in front of the facade: whatever asks the container by type still needs the real one.
+    $app->instance($repository::class, $repository);
+    $ask($admin, 'GET', '');
+    $is('the way to the page of Factorio', 'factorio', $json('page'));
+    $ask($viewer, 'GET', '');
+    $is('not without the right to see it', null, $json('page'));
+    $become('Rust');
+    $ask($admin, 'GET', '');
+    $is('not on another game', null, $json('page'));
+    Extensions::swap($repository);
+
     // A ban the game knows no end for is lifted by the panel.
     $become('Factorio');
     $is('timed', 200, $do(['action' => 'ban', 'name' => 'Zed', 'hours' => 1]));
     $is('timed waits', 1, DB::table('plrs_log')->where('server_id', $server->id)->whereNotNull('lift_at')->count());
     DB::table('plrs_log')->where('server_id', $server->id)->whereNotNull('lift_at')->update(['lift_at' => time() - 5]);
     $game->state = 'offline';
-    $lines = $sent(fn () => Games::lift());
+    $lines = $sent(fn () => Players\Timed::run());
     $is('not while off', [[], 1], [$lines, DB::table('plrs_log')->where('server_id', $server->id)->whereNotNull('lift_at')->count()]);
     $game->state = 'running';
     DB::table('plrs_log')->where('server_id', $server->id)->whereNotNull('lift_at')->update(['lift_at' => time() - 5]);
-    $lines = $sent(fn () => Games::lift());
+    $lines = $sent(fn () => Players\Timed::run());
     $is('lifted', [['/unban Zed'], 0], [$lines, DB::table('plrs_log')->where('server_id', $server->id)->whereNotNull('lift_at')->count()]);
     $is('lift logged', true, DB::table('plrs_log')->where('server_id', $server->id)->where('action', 'unban')->whereNull('by_id')->exists());
 

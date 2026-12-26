@@ -3,9 +3,12 @@ import { useId, useState } from 'react';
 import { useUuid, why } from './api';
 import { forgetNote, useRecord, writeNote } from './other';
 import { exactly } from './when';
+import { mark } from './mark';
 import { useWords } from './words';
 
-const known = ['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'message', 'note'];
+const known = ['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'message', 'note', 'mode', 'to', 'spawn', 'heal', 'feed', 'give', 'clear', 'place', 'damage', 'starve', 'kill', 'xp', 'protect_on', 'protect_off', 'fly_on', 'fly_off', 'take', 'amount', 'put'];
+
+const FIRST = 8;
 
 /** What was written down about somebody and what was done to them from this page. */
 export default function Record({ who, name, id }: { who: string; name: string; id?: string }) {
@@ -15,6 +18,7 @@ export default function Record({ who, name, id }: { who: string; name: string; i
     const field = useId();
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
+    const [all, setAll] = useState(false);
     const [forget, setForget] = useState<number | null>(null);
     const run = async (work: () => Promise<void>) => {
         setBusy(true);
@@ -27,6 +31,14 @@ export default function Record({ who, name, id }: { who: string; name: string; i
         }
     };
     if (!data) return null;
+    // Notes stay in sight, however much was done since.
+    const lines = all ? data.history : data.history.filter((one, n) => n < FIRST || one.action === 'note');
+    // In the log stands what the game calls it. Numbers of a place keep their order in every language.
+    const said = (one: { action: string; text: string }) => {
+        const [, world, spot] = (one.action === 'place' && /^(\S*:\S+) (-?[\d.]+ -?[\d.]+ -?[\d.]+)$/.exec(one.text)) || [];
+        const known = world?.replace(/^minecraft:(?:the_)?/, '');
+        return spot ? <><bdi>{['overworld', 'nether', 'end'].includes(known) ? t(known) : world}</bdi> <span dir='ltr'>{spot}</span></> : <bdi>{one.text}</bdi>;
+    };
 
     return (
         <Card className='plrs-record'>
@@ -51,11 +63,11 @@ export default function Record({ who, name, id }: { who: string; name: string; i
                 <p className='plrs-quiet'>{t('o.record_none')}</p>
             ) : (
                 <ol className='plrs-log'>
-                    {data.history.map((one) => (
+                    {lines.map((one) => (
                         <li key={one.number} className='plrs-log-line'>
                             <p className='plrs-log-what'>
                                 <strong>{t(`o.h_${known.includes(one.action) ? one.action : 'other'}`)}</strong>
-                                {one.text && <bdi className='plrs-log-text'>{one.text}</bdi>}
+                                {one.text && <span className='plrs-log-text'>{said(one)}</span>}
                             </p>
                             <p className='plrs-quiet'>
                                 <bdi>{exactly(one.at, locale)}</bdi>
@@ -69,9 +81,10 @@ export default function Record({ who, name, id }: { who: string; name: string; i
                     ))}
                 </ol>
             )}
+            {lines.length < data.history.length && <button type='button' className='plrs-more plrs-more-start' onClick={() => setAll(true)}>{t('show_all_of', { count: data.history.length })}</button>}
             {forget !== null && (
                 <Dialog open onClose={() => setForget(null)} title={t('o.note_forget_ask')}>
-                    <div className='plrs-ask' />
+                    <div ref={mark} className='plrs-ask' />
                     <Dialog.Footer>
                         <Button.Text onClick={() => setForget(null)}>{t('cancel')}</Button.Text>
                         <Button color='red' isLoading={busy} onClick={() => void run(async () => { await forgetNote(uuid, forget); setForget(null); })}>{t('o.note_forget')}</Button>

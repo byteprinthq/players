@@ -23,6 +23,19 @@ $done = [
     'say' => '向所有人发送了消息：:text',
     'note' => '添加了关于 :name 的备注',
     'note-gone' => '删除了关于 :name 的备注',
+    'place' => '将 :name 传送到 :place',
+    'damage' => '对 :name 造成了 :amount 点伤害',
+    'starve' => '使 :name 饥饿',
+    'kill' => '杀死了 :name',
+    'xp' => '将 :name 的经验更改了 :amount :unit',
+    'protect-on' => '使 :name 不会受伤',
+    'protect-off' => '使 :name 重新可以受伤',
+    'fly-on' => '允许 :name 飞行',
+    'fly-off' => '不再允许 :name 飞行',
+    'save' => '保存了世界',
+    'take' => '从 :name 拿走了 :count 个 :item',
+    'amount' => '将 :name 的 :item 数量更改为 :count',
+    'put' => '在 :name 的物品栏放入了 :count 个 :item',
 ];
 
 // The same sentences for what nobody confirmed.

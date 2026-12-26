@@ -11,6 +11,7 @@ use Players\PlayersController;
 Route::get('/', [PlayersController::class, 'index']);
 Route::get('/here', [PlayersController::class, 'here']);
 Route::get('/person', [PlayersController::class, 'person']);
+Route::get('/live', [PlayersController::class, 'live']);
 Route::get('/faces', [PlayersController::class, 'faces']);
 Route::get('/history', [PlayersController::class, 'history']);
 Route::post('/do', DoingController::class);

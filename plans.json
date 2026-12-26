@@ -37,7 +37,12 @@
         "teleport",
         "care",
         "give",
-        "clear"
+        "clear",
+        "harm",
+        "experience",
+        "protect",
+        "items",
+        "save"
       ],
       "default": [
         "message",
@@ -49,7 +54,12 @@
         "teleport",
         "care",
         "give",
-        "clear"
+        "clear",
+        "harm",
+        "experience",
+        "protect",
+        "items",
+        "save"
       ]
     }
   }

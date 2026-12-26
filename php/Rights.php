@@ -15,12 +15,15 @@ final class Rights
         'mode' => 'moderate', 'spawn' => 'moderate', 'to' => 'moderate', 'heal' => 'moderate', 'feed' => 'moderate',
         'op' => 'operator', 'deop' => 'operator',
         'give' => 'inventory', 'clear' => 'inventory',
+        'place' => 'moderate', 'damage' => 'moderate', 'starve' => 'moderate', 'kill' => 'moderate', 'xp' => 'moderate', 'protect' => 'moderate', 'fly' => 'moderate', 'save' => 'moderate',
+        'take' => 'inventory', 'amount' => 'inventory', 'put' => 'inventory',
     ];
 
     /** The choices of Plans, and what each of them stands for. Taking a ban or a rank back belongs to giving it. */
     public const array GROUPS = [
         'message' => ['message'], 'kick' => ['kick'], 'ban' => ['ban', 'unban'], 'whitelist' => ['allow', 'disallow', 'whitelist'], 'operator' => ['op', 'deop'],
-        'gamemode' => ['mode'], 'teleport' => ['to', 'spawn'], 'care' => ['heal', 'feed'], 'give' => ['give'], 'clear' => ['clear'],
+        'gamemode' => ['mode'], 'teleport' => ['to', 'spawn', 'place'], 'care' => ['heal', 'feed'], 'give' => ['give'], 'clear' => ['clear'],
+        'harm' => ['damage', 'starve', 'kill'], 'experience' => ['xp'], 'protect' => ['protect', 'fly'], 'items' => ['take', 'amount', 'put'], 'save' => ['save'],
     ];
 
     /** @return list<string> the actions Plans leaves open on this server; without Plans all of them */

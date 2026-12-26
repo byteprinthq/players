@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Players;
 
+use Psr\Http\Message\StreamInterface;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use Pterodactyl\Facades\Daemon;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Services\Daemon\DaemonConnection;
+use RuntimeException;
 
 /** The files of one server, through its node, never more than the memory can hold. */
 final class Files
 {
+    /** When whoever works without anybody waiting has to be done: after it nothing more is read. A write that began is brought to its end. */
+    public static ?float $until = null;
+
     /** @var array<string, array<string, array{size: int, changed: int, folder: bool}>|null> folders seen before */
     private array $seen = [];
 
@@ -85,6 +90,18 @@ final class Files
         return $cut ? throw new Refused('large', 422, basename($path)) : $body;
     }
 
+    /** The first folder that has the file: the new place, then the old one. @param  list<string>  $folders */
+    public function newest(array $folders, string $name, int $most): ?string
+    {
+        foreach ($folders as $folder) {
+            if (($file = $this->read("$folder/$name", $most)) !== null && $file !== '') {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Hands over the lines of a log, packed or not, until it ends or a limit is reached.
      *
@@ -98,7 +115,10 @@ final class Files
         $read = 0;
         $unpack = null;
         while ($body !== null && ! $body->eof()) {
-            $part = $body->read(8192);
+            $part = self::part($body, 8192);
+            if ($part === null) {
+                return false;
+            }
             if ($read === 0 && str_starts_with($part, "\x1f\x8b")) {
                 $unpack = inflate_init(ZLIB_ENCODING_GZIP);
             }
@@ -124,6 +144,11 @@ final class Files
         }
 
         return true;
+    }
+
+    public static function late(): bool
+    {
+        return self::$until !== null && microtime(true) > self::$until;
     }
 
     /** Forgets which files were seen, before something is decided for good. */
@@ -199,7 +224,7 @@ final class Files
         $body = $answer->getBody();
         $all = '';
         while (! $body->eof()) {
-            $all .= $body->read(65_536);
+            $all .= self::part($body, 65_536) ?? throw new Refused('unread', 502, basename((string) reset($query)));
             if (strlen($all) > $most) {
                 $body->close();
                 $cut = true;
@@ -216,12 +241,30 @@ final class Files
         return $all;
     }
 
+    /** The next piece of an answer. Null when nothing came for seconds and it is not the end either: the node stopped in the middle. */
+    private static function part(StreamInterface $body, int $most): ?string
+    {
+        try {
+            $part = $body->read($most);
+        } catch (RuntimeException) {
+            $part = '';
+        }
+        if ($part === '' && ! $body->eof()) {
+            $body->close();
+
+            return null;
+        }
+
+        return $part;
+    }
+
     /** @param  array<string, string>  $query */
     private function open(string $what, array $query): ?\Illuminate\Http\Client\Response
     {
+        self::late() && throw new Refused('slow', 504);
         try {
             // As a stream, so that a huge file is not taken into the memory before its size is known.
-            return DaemonConnection::forNode($this->server->node)->request('GET', "/api/servers/{$this->server->uuid}/files/$what", ['query' => $query, 'stream' => true]);
+            return DaemonConnection::forNode($this->server->node)->request('GET', "/api/servers/{$this->server->uuid}/files/$what", ['query' => $query, 'stream' => true, 'read_timeout' => self::$until === null ? 10 : 3]);
         } catch (DaemonConnectionException $problem) {
             $path = (string) reset($query);
             $about = in_array($problem->getStatusCode(), [400, 403, 404, 500], true);

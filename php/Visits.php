@@ -100,13 +100,24 @@ final class Visits
     /** Colours for terminals and the game's own colour signs. */
     public static function bare(string $line): string
     {
-        return rtrim((string) preg_replace('/\e\[[0-9;?]*[A-Za-z]|\x{00A7}./u', '', mb_scrub($line, 'UTF-8')), "\r\n ");
+        $plain = rtrim((string) preg_replace('/\e\[[0-9;?]*[A-Za-z]|\e[=>]|\x{00A7}./u', '', mb_scrub($line, 'UTF-8')), "\r\n ");
+        $back = strrpos($plain, "\r");
+
+        // Paper writes its prompt first, goes back to the beginning of the line and writes over it.
+        // Under load it leaves out going back, and the prompt stays in front of the time.
+        return (string) preg_replace('/^(?:>\.{0,4})+(?=\[\d\d:\d\d:\d\d)/', '', $back === false ? $plain : substr($plain, $back + 1));
     }
 
     /** Only at the start of a message: in what people write it stands after their name. */
     private static function own(string $text): string
     {
         return str_starts_with($text, self::SYSTEM) ? substr($text, strlen(self::SYSTEM)) : $text;
+    }
+
+    /** Whether a line begins with its time, as every message of a Java server does. */
+    public static function stamped(string $line): bool
+    {
+        return preg_match(self::LINE, $line) === 1;
     }
 
     /** The message of a line, without time and thread. */

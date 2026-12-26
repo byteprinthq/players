@@ -14,6 +14,8 @@ final class Game
     /** So much of server.properties is read, and written, at most. */
     public const int MOST = 1_000_000;
 
+    public const array WORLDS = ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'];
+
     /** What is read from server.properties. The rest, passwords among it, is not kept. */
     private const array READ = ['server-port', 'server-portv6', 'level-name', 'online-mode', 'white-list', 'allow-list', 'op-permission-level'];
 
@@ -25,6 +27,8 @@ final class Game
         public readonly ?string $kind,
         public readonly array $settings,
         public readonly ?string $problem,
+        /** Whether plugins run here (Paper, Spigot and the like). There "minecraft:" before a command means the game's own one. */
+        public readonly bool $plugins = false,
     ) {}
 
     public static function of(Server $server, bool $fresh = false): self
@@ -33,7 +37,7 @@ final class Game
         if ($fresh) {
             Cache::forget($key);
         }
-        [$kind, $settings, $problem] = Cache::remember($key, 30, function () use ($server): array {
+        [$kind, $settings, $problem, $plugins] = array_pad(Cache::remember($key, 30, function () use ($server): array {
             $files = new Files($server);
             $names = $files->in('/') ?? [];
             $settings = [];
@@ -54,10 +58,10 @@ final class Game
                 default => null,
             };
 
-            return [$kind, $settings, $problem];
-        });
+            return [$kind, $settings, $problem, isset($names['bukkit.yml'])];
+        }), 4, false);
 
-        return new self($kind, $settings, $problem);
+        return new self($kind, $settings, $problem, $plugins);
     }
 
     /** Text that says something, but not one setting, or that is no text at all. */
@@ -109,20 +113,48 @@ final class Game
         return ctype_digit($level) ? max(1, min(4, (int) $level)) : 4;
     }
 
-    /** What level.dat says: the version and where the world begins. @return array{modern: bool, spawn: array{pos: list<int>, world: string}|null} */
+    /**
+     * What the files of the world say: the version, where the world begins, which worlds there are and how far they reach.
+     *
+     * @return array{modern: bool, spawn: array{pos: list<int>, world: string}|null, version: int, worlds: list<string>, border: array{x: float, z: float, size: float}|null, fly: bool}
+     */
     public function start(Server $server): array
     {
         return Cache::remember("players:$server->uuid:start", 600, function () use ($server): array {
-            $none = ['modern' => true, 'spawn' => null];
+            // Not known: taken for a new one. What an older server does not know, it refuses in words.
+            $none = ['modern' => true, 'spawn' => null, 'version' => 99_999, 'worlds' => [], 'border' => null, 'fly' => false];
+            if ($this->bedrock()) {
+                return ['worlds' => self::WORLDS] + $none;
+            }
+            $files = new Files($server);
             try {
-                $file = $this->bedrock() ? null : (new Files($server))->read($this->world().'/level.dat', 4_000_000);
-                $data = $file === null ? null : Nbt::read($file, ['Data' => ['DataVersion' => true, 'SpawnX' => true, 'SpawnY' => true, 'SpawnZ' => true, 'spawn' => ['pos' => true, 'dimension' => true]]])['Data'] ?? null;
+                $file = $files->read($this->world().'/level.dat', 4_000_000);
+                $data = $file === null ? null : Nbt::read($file, ['Data' => ['DataVersion' => true, 'SpawnX' => true, 'SpawnY' => true, 'SpawnZ' => true, 'spawn' => ['pos' => true, 'dimension' => true],
+                    'BorderCenterX' => true, 'BorderCenterZ' => true, 'BorderSize' => true, 'WorldGenSettings' => ['dimensions' => ['*' => ['type' => true]]]]])['Data'] ?? null;
             } catch (RuntimeException) {
                 return $none;
             }
+            if (! is_array($data)) {
+                return $none;
+            }
+            $start = self::startOf($data) + ['version' => is_int($data['DataVersion'] ?? null) ? $data['DataVersion'] : 0, 'border' => self::border($data)] + $none;
+            $worlds = new Worlds($files, $this->world(), $this->plugins);
 
-            return is_array($data) ? self::startOf($data) : $none;
+            return ['worlds' => $worlds->all($data, $start['version']), 'border' => $start['border'] ?? $worlds->border(), 'fly' => $this->plugins && $worlds->flies()] + $start;
         });
+    }
+
+    /**
+     * How far the world reaches, when somebody made it smaller than the game does.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{x: float, z: float, size: float}|null
+     */
+    public static function border(array $data): ?array
+    {
+        [$x, $z, $size] = [$data['BorderCenterX'] ?? $data['center_x'] ?? 0.0, $data['BorderCenterZ'] ?? $data['center_z'] ?? 0.0, $data['BorderSize'] ?? $data['size'] ?? null];
+
+        return is_float($size) && is_float($x) && is_float($z) && $size > 0 && $size < 59_000_000 ? ['x' => $x, 'z' => $z, 'size' => $size] : null;
     }
 
     /**

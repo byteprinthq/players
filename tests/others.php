@@ -146,7 +146,8 @@ $is('battleye settings', ['RConPassword' => 'secret', 'RConPort' => '2305'], Set
 $fake = function (string $kind, int $port, string $secret) {
     @unlink(__DIR__."/fake-$port.log");
     $process = proc_open([PHP_BINARY, __DIR__.'/fake.php', $kind, (string) $port, $secret], [], $pipes);
-    usleep(400_000);
+    // A busy machine needs its time to start it.
+    usleep(1_500_000);
 
     return $process;
 };

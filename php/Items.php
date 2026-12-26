@@ -9,18 +9,40 @@ final class Items
 {
     /**
      * @param  mixed  $list  stacks with their place in "Slot"
+     * @param  string|null  $in  the name of a box with places of its own, such as "enderchest"
      * @return list<array<string, mixed>>
      */
-    public static function all(mixed $list, int $most = 200): array
+    public static function all(mixed $list, int $most = 200, ?string $in = null): array
     {
         $all = [];
         foreach (is_array($list) ? array_slice($list, 0, $most) : [] as $stack) {
             if (is_array($stack) && ($item = self::one($stack)) !== null) {
-                $all[] = $item + ['slot' => (int) ($stack['Slot'] ?? -1)];
+                $slot = (int) ($stack['Slot'] ?? -1);
+                $all[] = $item + ['slot' => $slot] + (($at = $in === null ? Slot::at($slot) : "$in.$slot") === null ? [] : ['at' => $at]) + ['mark' => self::mark($stack)];
             }
         }
 
         return $all;
+    }
+
+    /**
+     * A short sign for exactly this stack. The page sends it back, so that nothing else is taken away when somebody moved their things meanwhile.
+     *
+     * @param  array<string, mixed>  $stack
+     */
+    public static function mark(array $stack): string
+    {
+        $sorted = function (mixed $value) use (&$sorted): mixed {
+            if (! is_array($value)) {
+                // The console shows no colour signs, and numbers with a point a little shorter.
+                return is_string($value) ? preg_replace('/\x{00A7}./u', '', $value) : (is_float($value) ? round($value, 3) : $value);
+            }
+            array_is_list($value) || ksort($value);
+
+            return array_map($sorted, $value);
+        };
+
+        return substr(hash('sha256', serialize($sorted(array_diff_key($stack, ['Slot' => 1])))), 0, 16);
     }
 
     /** @return array<string, mixed>|null */

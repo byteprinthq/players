@@ -23,6 +23,19 @@ $done = [
     'say' => 'Message envoyé à tout le monde : :text',
     'note' => 'Note écrite au sujet de :name',
     'note-gone' => 'Note au sujet de :name supprimée',
+    'place' => 'A téléporté :name vers :place',
+    'damage' => 'A infligé :amount de dégâts à :name',
+    'starve' => 'A affamé :name',
+    'kill' => 'A tué :name',
+    'xp' => 'A modifié l\'expérience de :name de :amount :unit',
+    'protect-on' => 'A rendu :name invulnérable',
+    'protect-off' => 'A rendu :name de nouveau vulnérable',
+    'fly-on' => 'A permis à :name de voler',
+    'fly-off' => 'Ne permet plus à :name de voler',
+    'save' => 'A enregistré les mondes',
+    'take' => 'A retiré :count de :item à :name',
+    'amount' => 'A changé le nombre de :item de :name en :count',
+    'put' => 'A mis :count de :item dans l\'inventaire de :name',
 ];
 
 // The same sentences for what nobody confirmed.

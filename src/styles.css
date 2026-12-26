@@ -5,10 +5,11 @@
 @source './**/*.{ts,tsx}';
 
 @layer components {
+    /* The panel's own boxes carry data-players while they show something of ours (see mark.ts). A rule with :has() and more behind it would slow down every page. */
     /* The theme's own quiet colour is too pale to read on its cards: at least 4.5 to 1 is wanted. */
     .plrs-page,
     .plrs-ask,
-    [role='dialog']:has(.plrs-ask) {
+    [role='dialog'][data-players] {
         --plrs-quiet: color-mix(in oklab, var(--muted-foreground) 25%, var(--foreground));
     }
     .plrs-page {
@@ -18,7 +19,7 @@
         min-width: 0;
     }
     .plrs-page :is(button, a, label, h1, h2, h3, p, span, legend),
-    [role='dialog']:has(.plrs-ask) :is(button, label, h1, h2, h3, p, legend) {
+    [role='dialog'][data-players] :is(button, label, h1, h2, h3, p, legend) {
         /* The panel's own classes come later, so only this reaches them. */
         letter-spacing: normal !important;
         text-transform: none !important;
@@ -29,64 +30,65 @@
         position: absolute;
         inset: -0.5rem;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='close'] button {
+    [role='dialog'][data-players] [data-part='close'] button {
         min-width: 2.5rem;
         border-color: transparent !important;
         background: none !important;
         color: var(--plrs-quiet) !important;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='close'] button:hover {
+    [role='dialog'][data-players] [data-part='close'] button:hover {
         color: var(--foreground) !important;
     }
     /* The panel's box always reads from the left. */
-    [role='dialog']:has(.plrs-ask[dir='rtl']) {
+    [role='dialog'][data-players][data-players='rtl'] {
         direction: rtl;
         text-align: right !important;
     }
-    [role='dialog']:has(.plrs-ask[dir='rtl']) [data-part='close'] {
+    [role='dialog'][data-players][data-players='rtl'] [data-part='close'] {
         right: auto !important;
         left: 0;
     }
-    [role='dialog']:has(.plrs-ask[dir='rtl']) [data-part='title'] {
+    [role='dialog'][data-players][data-players='rtl'] [data-part='title'] {
         padding-inline: 0 2rem !important;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='footer'] {
+    [role='dialog'][data-players] [data-part='footer'] {
         gap: 0.75rem;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='footer'] button {
+    [role='dialog'][data-players] [data-part='footer'] button {
         margin: 0 !important;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='description'] {
+    [role='dialog'][data-players] [data-part='description'] {
         color: var(--plrs-quiet) !important;
     }
     /* What is typed, and the words on the red button, reach 4.5 to 1 as well. */
     .plrs-page [data-ui='input'],
+    .plrs-page textarea,
     .plrs-page [data-ui='select'][data-part='root'],
     .plrs-ask :is(input, textarea):not([type='radio'], [data-part='input']),
     .plrs-ask [data-ui='select'][data-part='root'] {
         background-color: color-mix(in oklab, var(--input) 45%, var(--card)) !important;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='red'] {
+    [role='dialog'][data-players] [data-part='footer'] button[data-color='red']:not(.plrs-first) {
         background: color-mix(in oklab, var(--destructive) 82%, black) !important;
         border-color: transparent !important;
     }
     /* On the panel's grey the words of "Cancel" are too pale. */
-    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='grey'] {
+    [role='dialog'][data-players] [data-part='footer'] button[data-color='grey'] {
         background: var(--card) !important;
         transition: border-color 140ms ease-out;
     }
-    [role='dialog']:has(.plrs-ask) [data-part='footer'] button[data-color='grey']:hover {
+    [role='dialog'][data-players] [data-part='footer'] button[data-color='grey']:hover {
         border-color: var(--muted-foreground) !important;
     }
     .plrs-page button:not([role='switch'], [role='checkbox']),
     .plrs-page :is(input:not([type='checkbox'], [type='radio']), select),
-    [role='dialog']:has(.plrs-ask) button:not([role='switch'], [role='checkbox']),
-    [role='dialog']:has(.plrs-ask) :is(input:not([type='checkbox'], [type='radio']), select) {
+    [role='dialog'][data-players] button:not([role='switch'], [role='checkbox']),
+    [role='dialog'][data-players] :is(input:not([type='checkbox'], [type='radio']), select) {
         min-height: 2.5rem !important;
     }
     .plrs-page [data-part='description'],
     .plrs-page ::placeholder,
-    [role='dialog']:has(.plrs-ask) ::placeholder {
+    [role='dialog'][data-players] ::placeholder {
         color: var(--plrs-quiet) !important;
         opacity: 1;
     }
@@ -542,30 +544,33 @@
     }
     .plrs-things > ul {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
         gap: 0.5rem;
     }
     .plrs-tile {
         display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        height: 100%;
         min-width: 0;
-        padding: 0.55rem 0.7rem;
+        padding: 0.5rem 0.65rem;
         border: 1px solid var(--border);
         border-radius: 0.6rem;
         font-size: 0.875rem;
+        text-align: start;
+        transition: border-color 140ms ease-out;
     }
-    .plrs-tile > small {
-        align-self: flex-start;
+    .plrs-tile:hover {
+        border-color: var(--plrs-quiet);
     }
-    .plrs-tile-top {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0.5rem;
+    .plrs-tile-text {
+        display: grid;
+        flex: 1;
+        min-width: 0;
     }
     .plrs-tile-name {
-        min-width: 0;
+        justify-self: start;
         font-weight: 500;
         overflow-wrap: anywhere;
     }
@@ -573,35 +578,11 @@
         font-variant-numeric: tabular-nums;
         font-weight: 600;
     }
-    .plrs-tile small,
-    .plrs-tile details {
+    .plrs-tile small {
         color: var(--plrs-quiet);
         font-size: 0.75rem;
         line-height: 1.4;
         overflow-wrap: anywhere;
-    }
-    .plrs-tile summary::-webkit-details-marker {
-        display: none;
-    }
-    .plrs-tile summary svg {
-        transition: transform 160ms ease-out;
-    }
-    .plrs-tile details[open] summary svg {
-        transform: rotate(180deg);
-    }
-    .plrs-tile summary {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        list-style: none;
-        min-height: 2.5rem;
-        color: var(--foreground);
-        cursor: pointer;
-    }
-    .plrs-tile details li {
-        display: flex;
-        justify-content: space-between;
-        gap: 0.5rem;
     }
 
     /* A day */
@@ -775,7 +756,7 @@
             text-align: end;
         }
         .plrs-columns {
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
         }
     }
     @media (max-width: 480px) {
@@ -795,8 +776,8 @@
     @media (prefers-reduced-motion: reduce) {
         .plrs-page *,
         .plrs-page *::after,
-        [role='dialog']:has(.plrs-ask),
-        [role='dialog']:has(.plrs-ask) * {
+        [role='dialog'][data-players],
+        [role='dialog'][data-players] * {
             transition: none !important;
             animation: none !important;
         }
@@ -894,5 +875,417 @@
     }
     .plrs-log-forget:hover {
         color: var(--foreground);
+    }
+}
+
+@layer components {
+    /* The desk of one person */
+    .plrs-do {
+        display: grid;
+        gap: 0.5rem;
+    }
+    .plrs-fresh,
+    .plrs-part-top,
+    .plrs-line-of {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+    .plrs-line-of {
+        flex-wrap: nowrap;
+    }
+    .plrs-line-of > div {
+        min-width: 0;
+    }
+    /* Two buttons go below the text where both do not fit beside it. */
+    .plrs-line-two {
+        flex-wrap: wrap;
+    }
+    .plrs-line-two > div:first-child {
+        flex: 1 1 15rem;
+    }
+    .plrs-line-of > button {
+        flex: none;
+    }
+    .plrs-part-top .plrs-part-title {
+        margin: 0;
+    }
+    .plrs-page .plrs-copy {
+        /* Large enough for a finger without pushing the lines apart. */
+        margin-block: -0.6rem;
+        text-align: start;
+        text-decoration: underline;
+        text-decoration-color: var(--border);
+        text-underline-offset: 0.2em;
+        transition: color 140ms ease-out;
+    }
+    .plrs-copy:hover {
+        color: var(--foreground);
+    }
+
+    .plrs-gauges {
+        display: grid;
+    }
+    .plrs-gauge {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem 1rem;
+        padding-block: 0.75rem;
+    }
+    .plrs-gauge:last-child {
+        padding-bottom: 0;
+    }
+    .plrs-gauge + .plrs-gauge {
+        border-top: 1px solid var(--border);
+    }
+    .plrs-gauge-text {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        flex: 1 1 13rem;
+        gap: 0.35rem;
+        min-width: 0;
+        font-size: 0.9375rem;
+    }
+    .plrs-gauge-text .plrs-number {
+        margin-inline-start: 0.35rem;
+        color: var(--plrs-quiet);
+    }
+    .plrs-gauge-do {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .plrs-row-of {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px;
+        max-width: 14.5rem;
+    }
+    .plrs-page[dir='rtl'] .plrs-row-of {
+        justify-self: start;
+    }
+    .plrs-page .plrs-row-of svg {
+        width: 1.3rem;
+        height: 1.3rem;
+    }
+    .plrs-sign-empty {
+        fill: color-mix(in oklab, var(--foreground) 14%, transparent);
+    }
+    .plrs-sign-bone {
+        fill: currentColor;
+        opacity: 0.6;
+    }
+    [data-sign='heart'] .plrs-sign-full {
+        fill: var(--destructive);
+    }
+    [data-sign='leg'] .plrs-sign-full {
+        fill: var(--warning);
+    }
+    .plrs-xp,
+    .plrs-count-bar,
+    .plrs-slot-wear {
+        display: block;
+        overflow: hidden;
+        height: 0.4rem;
+        border-radius: 0.2rem;
+        background: color-mix(in oklab, var(--foreground) 14%, transparent);
+    }
+    .plrs-xp {
+        width: 14.5rem;
+        max-width: 100%;
+    }
+    :is(.plrs-xp, .plrs-count-bar, .plrs-slot-wear) > span {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 0.2rem;
+        background: var(--success);
+        transform-origin: left;
+        transition: transform 200ms ease-out;
+    }
+    [dir='rtl'] :is(.plrs-xp, .plrs-count-bar) > span {
+        transform-origin: right;
+    }
+
+    /* The grid of the game */
+    .plrs-bags {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        margin-top: 0.75rem;
+    }
+    .plrs-bags h3 {
+        margin-bottom: 0.35rem;
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    .plrs-bag > .plrs-grid + h3 {
+        margin-top: 0.75rem;
+    }
+    .plrs-grid {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 0.25rem;
+        max-width: 34rem;
+    }
+    .plrs-grid[data-name='worn'] {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        max-width: 18.75rem;
+    }
+    .plrs-page .plrs-slot {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-width: 0;
+        min-height: 0 !important;
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 0.45rem;
+        background: color-mix(in oklab, var(--foreground) 3%, var(--card));
+        transition: border-color 140ms ease-out;
+    }
+    .plrs-slot:hover {
+        border-color: var(--plrs-quiet);
+        z-index: 1;
+    }
+    .plrs-slot:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+        z-index: 1;
+    }
+    .plrs-slot[aria-disabled='true'] {
+        cursor: default;
+    }
+    .plrs-slot[aria-disabled='true']:hover {
+        border-color: var(--border);
+    }
+    .plrs-page .plrs-slot .plrs-thing {
+        width: 66%;
+        height: 66%;
+    }
+    .plrs-slot[data-empty] .plrs-thing {
+        filter: grayscale(1);
+        opacity: 0.16;
+    }
+    .plrs-slot-count {
+        position: absolute;
+        inset-block-end: 0;
+        right: 0.2rem;
+        color: var(--foreground);
+        font-size: 0.75rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        /* Readable on every sign. */
+        text-shadow: 0 0 2px var(--card), 0 0 2px var(--card), 0 0 3px var(--card), 0 0 3px var(--card);
+    }
+    .plrs-slot-magic {
+        position: absolute;
+        inset-block-start: 0.25rem;
+        left: 0.25rem;
+        width: 0.4rem;
+        height: 0.4rem;
+        border-radius: 50%;
+        background: #a77bdc;
+    }
+    .plrs-slot-name {
+        position: absolute;
+        inset-inline: 2px;
+        inset-block-start: 1px;
+        overflow: hidden;
+        font-size: 0.5625rem;
+        line-height: 1.2;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .plrs-slot-wear {
+        position: absolute;
+        inset-inline: 14%;
+        inset-block-end: 0.2rem;
+        height: 0.2rem;
+    }
+    .plrs-slot .plrs-slot-count ~ .plrs-slot-wear {
+        right: 45%;
+    }
+    .plrs-slot-wear[data-tone='some'] > span {
+        background: var(--warning);
+    }
+    .plrs-slot-wear[data-tone='bad'] > span {
+        background: var(--destructive);
+    }
+    .plrs-thing {
+        --card: var(--popover, #26282e);
+        flex: none;
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+    .plrs-page .plrs-tile .plrs-thing {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+    .plrs-thing-facts {
+        display: grid;
+        gap: 0.1rem;
+        font-size: 0.875rem;
+        text-align: start;
+    }
+    .plrs-thing-facts small {
+        opacity: 0.8;
+        justify-self: start;
+    }
+    .plrs-look-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+    }
+    .plrs-inside {
+        display: grid;
+        gap: 0.35rem;
+        max-height: 14rem;
+        overflow: auto;
+    }
+    .plrs-inside li {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.875rem;
+    }
+    .plrs-inside li .plrs-thing {
+        width: 1.4rem;
+        height: 1.4rem;
+    }
+    .plrs-inside li .plrs-number {
+        margin-inline-start: auto;
+    }
+    [role='dialog'][data-players] [data-part='footer'] .plrs-first {
+        margin-inline-end: auto !important;
+    }
+    .plrs-spot {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    @media (min-width: 900px) {
+        /* What is worn stands beside the rest, as in the game. */
+        .plrs-bags:not([data-more]) {
+            grid-template-columns: 3.6rem minmax(0, 38rem);
+            justify-content: start;
+        }
+        .plrs-bags > .plrs-bag-worn {
+            grid-row: 1 / 3;
+        }
+        .plrs-bags > .plrs-bag {
+            grid-column: 2;
+        }
+        .plrs-bags:not([data-more]) .plrs-grid[data-name='worn'] {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .plrs-grid {
+            max-width: 38rem;
+        }
+    }
+
+    /* Numbers */
+    .plrs-totals {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+        gap: 0.9rem 1rem;
+        margin-top: 0.9rem;
+    }
+    .plrs-totals dt {
+        color: var(--plrs-quiet);
+        font-size: 0.8125rem;
+    }
+    .plrs-totals dd {
+        font-size: 1.125rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .plrs-four {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+        gap: 1.25rem 1.5rem;
+        margin-top: 1.1rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid var(--border);
+    }
+    .plrs-four h3 {
+        margin-bottom: 0.4rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+    .plrs-counts li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.15rem 0.5rem;
+        padding-block: 0.3rem;
+        font-size: 0.875rem;
+    }
+    .plrs-counts li > bdi {
+        overflow-wrap: anywhere;
+    }
+    .plrs-counts li > bdi:first-child {
+        grid-column: 1 / 3;
+    }
+    .plrs-page .plrs-counts .plrs-thing,
+    .plrs-counts .plrs-thing {
+        width: 1.35rem;
+        height: 1.35rem;
+    }
+    .plrs-count-bar {
+        grid-column: 1 / -1;
+        height: 0.2rem;
+    }
+    .plrs-count-bar > span {
+        background: var(--primary);
+    }
+    .plrs-more {
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+        transition: color 140ms ease-out;
+    }
+    .plrs-more:hover {
+        color: var(--foreground);
+    }
+    .plrs-more-start {
+        align-self: flex-start;
+    }
+    .plrs-all {
+        max-height: min(24rem, 50vh);
+        overflow: auto;
+        padding-inline-end: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+        .plrs-choice-two {
+            grid-template-columns: 1fr 1fr;
+        }
+        .plrs-choice-two legend {
+            grid-column: 1 / -1;
+        }
+        .plrs-give-even {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 480px) {
+        .plrs-grid {
+            gap: 2px;
+        }
+        .plrs-page .plrs-slot .plrs-thing {
+            width: 74%;
+            height: 74%;
+        }
+        .plrs-gauge-do > button {
+            flex: 1 1 auto;
+        }
     }
 }

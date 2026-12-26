@@ -168,8 +168,8 @@ try {
     $logged = $count();
     $is('nobody does', 401, $ask(null, 'POST', '/do', ['action' => 'ban', 'name' => 'Alma']));
     $is('stranger does', 404, $ask($stranger, 'POST', '/do', ['action' => 'ban', 'name' => 'Alma']));
-    foreach (['message', 'kick', 'ban', 'unban', 'allow', 'disallow', 'whitelist', 'op', 'deop', 'mode', 'to', 'spawn', 'heal', 'feed', 'give', 'clear'] as $action) {
-        $all = ['action' => $action, 'name' => 'Alma', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt'];
+    foreach (array_keys(Players\Rights::ACTIONS) as $action) {
+        $all = ['action' => $action, 'name' => 'Alma', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1];
         $is("viewer may not $action", 403, $ask($viewer, 'POST', '/do', $all));
         $is("without may not $action", 403, $ask($none, 'POST', '/do', $all));
         $is("half may not $action, files missing", 403, $ask($half, 'POST', '/do', $all));
@@ -177,6 +177,30 @@ try {
     $is('nothing logged', $logged, $count());
 
     // The list.
+    // The scheduler of the panel: with nothing to lift it asks once and runs nothing.
+    // The panel fills it when its console starts.
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->call('schedule:list');
+    $jobs = array_values(array_filter($app->make(Illuminate\Console\Scheduling\Schedule::class)->events(), fn ($job): bool => str_starts_with((string) $job->description, 'players:')));
+    $is('one job', ['players:lift'], array_column($jobs, 'description'));
+    $is('every minute, inside the scheduler', ['* * * * *', false], [$jobs[0]->expression, $jobs[0]->runInBackground]);
+    DB::beginTransaction();
+    DB::table('plrs_bans')->delete();
+    DB::table('plrs_log')->whereNotNull('lift_at')->delete();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $is('nothing set up: does not run', [false, 1], [$jobs[0]->filtersPass($app), count(DB::getQueryLog())]);
+    DB::disableQueryLog();
+    Timed::keep($server, ['id' => $alma, 'name' => 'Alma'], time() + 30, '');
+    $is('not before its time', false, $jobs[0]->filtersPass($app));
+    DB::table('plrs_bans')->update(['next_at' => time()]);
+    $is('on the second it is over', true, $jobs[0]->filtersPass($app));
+    DB::table('plrs_bans')->delete();
+    Players\Others\Store::add($server, null, 'n:zed', 'Zed', null, 'ban', '', time() + 30, time() + 30);
+    $is('another game: not before its time', false, $jobs[0]->filtersPass($app));
+    DB::table('plrs_log')->whereNotNull('lift_at')->update(['lift_at' => time()]);
+    $is('another game: when it is over', true, $jobs[0]->filtersPass($app));
+    DB::rollBack();
+
     $ask($viewer, 'GET', '');
     $is('java, off', ['java', 'offline', 'off'], [$json('game'), $json('state'), $json('online.source')]);
     $is('viewer can', ['items' => false, 'moderate' => false, 'operator' => false, 'inventory' => false], Illuminate\Support\Arr::only((array) $json('can'), ['items', 'moderate', 'operator', 'inventory']));
@@ -310,7 +334,7 @@ try {
         Subuser::query()->where('user_id', $alone->id)->where('server_id', $server->id)->firstOrFail()->forceFill(['permissions' => ['websocket.connect', ...$rights]])->save();
     };
     // The name is one the game does not take, so that whoever may do it changes nothing.
-    $try = fn (string $action): int => $do(['action' => $action, 'name' => 'no name', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt'], $alone);
+    $try = fn (string $action): int => $do(['action' => $action, 'name' => 'no name', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1], $alone);
     $matrix = function (string $where, string $needs) use ($settings, $give, $try, $is, $ask, $alone, $reads, $actions, $json): void {
         $ours = ['ext.players.view', 'ext.players.moderate', 'ext.players.operator', 'ext.players.inventory'];
         foreach ([true, false] as $strict) {
@@ -362,7 +386,7 @@ try {
     $ends = fn (): object => DB::table('plrs_bans')->where('server_id', $server->id);
     $past = function () use ($ends): void {
         $ends()->update(['until' => time() - 5, 'next_at' => time() - 5]);
-        Timed::lift();
+        Timed::run();
     };
     foreach ([0, 8761, 'x'] as $bad) {
         $is("wrong length $bad", 422, $do(['action' => 'ban', 'name' => 'Benno', 'hours' => $bad]));
@@ -373,7 +397,7 @@ try {
     $is('timed ban logged', 'server:players.ban-until', $newest()->event);
     $ask($viewer, 'GET', '', ['show' => 'banned']);
     $is('the end is shown', [$end], array_column(array_column($json('people'), 'ban'), 'expires'));
-    Timed::lift();
+    Timed::run();
     $is('not before its time', 1, count($read('banned-players.json')));
     $past();
     $is('lifted, off', [[], 0, 'server:players.lifted'], [$read('banned-players.json'), $ends()->count(), $newest()->event]);
@@ -474,7 +498,26 @@ try {
     $ask($viewer, 'GET', '');
     $is('the next look puts it back', '[]', trim($files->getContent('/ops.json')));
 
-    // While it runs. The pretended game itself stumbles over a damaged row.
+    // While it runs. The pretended game does not know the question that goes behind a command, so what every Java server says to it is put in here.
+    $lines = $known = $daemon->logs();
+    $follow = function () use ($daemon, &$lines, &$known): array {
+        $now = $daemon->logs();
+        array_push($lines, ...Players\Console::after($known, $now));
+        $known = $now;
+
+        return array_slice($lines, -100);
+    };
+    $real = new Between($real, instead: ['logs' => $follow, 'commands' => function (array|string $sent) use ($daemon, $follow, &$lines): void {
+        $word = '/^data get storage (byp:\w+)$/';
+        $daemon->commands(preg_grep($word, (array) $sent, PREG_GREP_INVERT));
+        usleep(400_000);
+        $follow();
+        foreach (preg_grep($word, (array) $sent) as $line) {
+            $lines[] = '[12:00:00] [Server thread/INFO]: Storage '.substr($line, 17).' has the following contents: {}';
+        }
+    }]);
+    Daemon::swap($real);
+    // The pretended game itself stumbles over a damaged row.
     $files->putContent('/usercache.json', json_encode([['name' => 'Alma', 'uuid' => $alma], ['name' => 'Benno', 'uuid' => $benno]]));
     $files->putContent('/logs/2026-12-20-1.log', "[10:00:00] [Server thread/INFO]: Starting minecraft server version 26.4.1\n[11:00:00] [Server thread/INFO]: Alma joined the game\n[12:00:00] [Server thread/INFO]: Alma left the game\n");
     $daemon->power('start');
@@ -484,6 +527,10 @@ try {
     $ask($full, 'GET', '');
     $is('three on', [3, 'console', true], [$json('online.count'), $json('online.source'), $json('online.whole')]);
     $on = $json('online.names')[0];
+    $here = $json('online.names');
+    $ask($full, 'GET', '', ['show' => 'offline']);
+    $is('who is not on', [$json('counts.all') - 3, 0], [$json('counts.offline'), count(array_intersect($here, array_column($json('people'), 'name')))]);
+    $is('nobody of them is on', [], array_filter(array_column($json('people'), 'online')));
     $is('can now', ['items' => true, 'moderate' => true, 'operator' => true, 'inventory' => true], Illuminate\Support\Arr::only((array) $json('can'), ['items', 'moderate', 'operator', 'inventory']));
     $is('half cannot', 403, $do(['action' => 'kick', 'name' => $on], $half));
     $settings->setMany(['strict' => false]);
@@ -536,7 +583,7 @@ try {
     $past();
     $is('lifted, running', [null, 0], [array_find($read('banned-players.json'), fn (array $one): bool => $one['name'] === 'Lifted_one'), $ends()->count()]);
     $is('mode reaches the console', 200, $do(['action' => 'mode', 'name' => 'Alma', 'mode' => 'creative']));
-    $is('mode, the test game does not know it', [false, 'Unknown or incomplete command, see below for error'], [$json('ok'), $json('said')]);
+    $is('mode, which the pretended game does not know', [false, 'version'], [$json('ok'), $json('why')]);
 
     // Days.
     $is('day', 200, $ask($viewer, 'GET', '/history', ['day' => '2026-12-20']));

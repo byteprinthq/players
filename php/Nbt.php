@@ -28,7 +28,7 @@ final class Nbt
     private function __construct(private readonly string $raw) {}
 
     /**
-     * @param  array<string, mixed>|null  $only  the names that are wanted, as deep as needed: ['Data' => ['spawn' => true]]; null: all
+     * @param  array<string, mixed>|null  $only  the names that are wanted, as deep as needed: ['Data' => ['spawn' => true]]; '*' stands for every name; null: all
      * @return array<string, mixed>
      */
     public static function read(string $file, ?array $only = null, int $most = self::UNPACKED): array
@@ -76,10 +76,11 @@ final class Nbt
         $found = [];
         while (($kind = $this->byte()) !== 0) {
             $name = $this->text();
-            if ($only !== null && ! array_key_exists($name, $only)) {
+            $wanted = $only[$name] ?? $only['*'] ?? null;
+            if ($only !== null && $wanted === null) {
                 $this->skip($kind, $depth);
             } else {
-                $found[$name] = $this->value($kind, is_array($only[$name] ?? null) ? $only[$name] : null, $depth);
+                $found[$name] = $this->value($kind, is_array($wanted) ? $wanted : null, $depth);
             }
         }
 

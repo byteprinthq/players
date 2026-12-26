@@ -2,8 +2,9 @@ import { http, httpErrorToHuman, queryClient, useCurrentServerRequired, usePanel
 import { useEffect } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-export type Action = 'message' | 'kick' | 'ban' | 'unban' | 'allow' | 'disallow' | 'whitelist' | 'op' | 'deop' | 'mode' | 'to' | 'spawn' | 'heal' | 'feed' | 'give' | 'clear';
-export type Show = 'all' | 'online' | 'allowed' | 'ops' | 'banned';
+export type Action = 'message' | 'kick' | 'ban' | 'unban' | 'allow' | 'disallow' | 'whitelist' | 'op' | 'deop' | 'mode' | 'to' | 'spawn' | 'heal' | 'feed' | 'give' | 'clear'
+    | 'place' | 'damage' | 'starve' | 'kill' | 'xp' | 'protect' | 'fly' | 'save' | 'take' | 'amount' | 'put';
+export type Show = 'all' | 'online' | 'offline' | 'allowed' | 'ops' | 'banned';
 
 export interface Person {
     id: string | null;
@@ -55,6 +56,9 @@ export interface Item {
     enchantments?: { id: string; name: string | null; level: number }[];
     inside?: Item[];
     slot?: number;
+    /** The place as the panel names it, and what lies there in one word: only the same thing is taken or changed. */
+    at?: string;
+    mark?: string;
     on?: 'head' | 'chest' | 'legs' | 'feet' | 'offhand';
 }
 export interface Spot {
@@ -71,26 +75,63 @@ export interface Visit {
     before?: boolean;
     after?: boolean;
 }
+export interface Body {
+    first: number | null;
+    last: number | null;
+    health: number | null;
+    health_most: number;
+    food: number | null;
+    level: number | null;
+    /** How much of the way to the next level is done, 0 to 1. */
+    bar: number | null;
+    mode: string | null;
+    /** Nothing that armour or magic could stop hurts this person: resistance of the fifth level. */
+    safe: boolean;
+    flies: boolean | null;
+    place: Spot | null;
+    died: Spot | null;
+    worn?: Item[];
+    hotbar?: Item[];
+    pack?: Item[];
+    ender?: Item[];
+}
+export interface Counted {
+    id: string;
+    name?: string | null;
+    count: number;
+}
+export interface Statistics {
+    played: number | null;
+    deaths: number;
+    monsters: number;
+    people: number;
+    jumps: number;
+    metres: number;
+    mined: number;
+    ways: Counted[];
+    broken: Counted[];
+    used: Counted[];
+    killed: Counted[];
+}
+/** What this server's version can do, so that nothing else is offered. */
+export interface Desk {
+    live: boolean;
+    worlds: string[];
+    border: { x: number; z: number; size: number } | null;
+    low: number;
+    exact: boolean;
+    points: boolean;
+    forever: boolean;
+    counts: boolean;
+    plugins: boolean;
+}
 export interface Card {
     game: 'java' | 'bedrock';
     state: string;
     person: Person;
-    body: {
-        first: number | null;
-        last: number | null;
-        health: number | null;
-        health_most: number;
-        food: number | null;
-        level: number | null;
-        mode: string | null;
-        place: Spot | null;
-        died: Spot | null;
-        worn?: Item[];
-        hotbar?: Item[];
-        pack?: Item[];
-        ender?: Item[];
-    } | null;
-    statistics: { played: number | null; deaths: number; monsters: number; people: number; jumps: number; metres: number; mined: number; most_mined: { name: string; count: number }[] } | null;
+    desk: Desk;
+    body: Body | null;
+    statistics: Statistics | null;
     unreadable: boolean;
     visits: Visit[];
     level: number;
@@ -177,6 +218,23 @@ export function useCard(who: string) {
     });
 }
 
+export type Now = { at: number; body: Partial<Body>; why?: undefined } | { why: string; at?: undefined; body?: undefined };
+/** How somebody is this moment. The server is asked in its console, so only while the page is looked at, and rarely. */
+export function useNow(name: string | null, on: boolean) {
+    const uuid = useUuid();
+    const ask = async (fresh?: 1): Promise<Now> => {
+        for (let turn = 0; ; turn++) {
+            const { data } = await http.get<Now>(`${address(uuid)}/live`, { params: { who: name, fresh }, timeout: 40_000 });
+            // One question at a time for a server. Another one is on its way, so look again shortly instead of holding the panel up.
+            if (data.why !== 'asking' || turn === 12) return data;
+            await new Promise((done) => setTimeout(done, 500 + Math.random() * 700));
+        }
+    };
+    const queryKey = ['players', uuid, 'now', name];
+    const query = useQuery({ queryKey, queryFn: () => ask(), enabled: on && !!name, refetchInterval: 60_000, retry: false });
+    return { ...query, again: async () => queryClient.setQueryData(queryKey, await ask(1).catch((): Now => ({ why: 'slow' }))) };
+}
+
 export function useDay(day?: string) {
     const uuid = useUuid();
     return useQuery({
@@ -215,11 +273,21 @@ export interface Doing {
     count?: number;
     /** How long a ban lasts; without it for good. */
     hours?: number;
+    world?: string;
+    x?: number;
+    y?: number;
+    z?: number;
+    amount?: number;
+    unit?: 'levels' | 'points';
+    slot?: string;
+    mark?: string;
 }
 export interface Done {
     how: 'command' | 'file';
     ok: boolean | null;
     said: string | null;
+    /** Why not, or why it is not known, in a word the page has a sentence for. */
+    why?: string | null;
 }
 /** What was done is seen at once; what the server says follows. */
 function show(uuid: string, { action, name, id, text, on, level, hours }: Doing, { how }: Done) {
@@ -249,8 +317,7 @@ export async function act(uuid: string, doing: Doing): Promise<Done> {
         if (done.ok) show(uuid, doing, done);
         return done;
     } finally {
-        void queryClient.invalidateQueries({ queryKey: ['players', uuid, 'list'] });
-        void queryClient.invalidateQueries({ queryKey: ['players', uuid, 'person'] });
+        for (const what of ['list', 'person', 'now', 'record']) void queryClient.invalidateQueries({ queryKey: ['players', uuid, what] });
     }
 }
 

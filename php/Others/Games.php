@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Players\Others;
 
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Players\Files;
 use Players\Names;
 use Players\Refused;
@@ -489,29 +488,21 @@ final class Games
         $log->log();
     }
 
-    /** Every minute: the bans whose time is over, for games that know no end of their own. */
-    public static function lift(): void
+    /**
+     * Takes back one ban whose time is over, for games that know no end of their own. Timed asks for it and comes again when it throws.
+     *
+     * @param  object  $row  of plrs_log
+     */
+    public static function lift(Server $server, object $row): void
     {
-        $until = microtime(true) + 30;
-        foreach (DB::table('plrs_log')->where('lift_at', '<=', time())->orderBy('lift_at')->limit(50)->get() as $row) {
-            if (microtime(true) > $until) {
-                return;
-            }
-            // Later and later, up to every 15 minutes. It is never given up.
-            DB::table('plrs_log')->where('id', $row->id)->update(['lift_at' => time() + min(900, 60 * 2 ** min(4, (int) $row->tries)), 'tries' => min(1000, $row->tries + 1)]);
-            try {
-                $server = Server::query()->find($row->server_id);
-                $profile = $server === null || $server->status !== null ? null : Profiles::of($server);
-                if ($profile === null) {
-                    continue;
-                }
-                (new self($server, $profile))->act(null, ['action' => 'unban', 'name' => $row->name, 'id' => $row->player_id]);
-                Store::settled($server, $row->who);
-            } catch (Refused|DaemonConnectionException) {
-                // The server is off or the node away: tried again.
-            } catch (Throwable $problem) {
-                report($problem);
-            }
+        $profile = $server->status !== null ? null : Profiles::of($server);
+        if ($profile === null) {
+            return;
+        }
+        $answer = (new self($server, $profile))->act(null, ['action' => 'unban', 'name' => $row->name, 'id' => $row->player_id]);
+        // The game said no. Mostly somebody took the ban back already, but it can be a moment in which it did not listen: a few more tries, then it is left.
+        if ($answer['ok'] !== false || $row->tries >= 4) {
+            Store::settled($server, $row->who);
         }
     }
 }

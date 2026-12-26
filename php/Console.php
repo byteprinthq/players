@@ -13,7 +13,7 @@ final class Console
 {
     private const string GOOD = '/^(?:Kicked|Banned|Unbanned|Made|Added|Removed|Set|Teleported|Gave|Given|Applied|Giving|Cleared|Whitelist|Allowlist|Opped|De-opped|Saved|Changed)\b/i';
 
-    private const string BAD = '/^(?:No player|That player|Player .* (?:not found|cannot be found)|Nothing changed|Unknown|Incorrect|Invalid|No items|No targets|Unable|Could not|Can\'t|Cannot|An unexpected|Expected|Syntax error|Too many|The number|Player not found|Error|Target)\b/i';
+    private const string BAD = '/^(?:No player|That player|Player .* (?:not found|cannot be found)|Nothing changed|Unknown|Incorrect|Invalid|No items|No targets|Unable|Could not|Can\'t (?!keep up)|Cannot|An unexpected|Expected|Syntax error|Too many|The number|Player not found|Error|Target)\b/i';
 
     public function __construct(private readonly Server $server) {}
 
@@ -46,9 +46,11 @@ final class Console
     }
 
     /** @return array{ok: bool|null, said: string|null} null: the server said nothing we know */
-    public function run(string $line): array
+    public function run(string $line, string $action = '', string $name = ''): array
     {
-        $known = fn (array $lines): ?string => array_find($lines, fn (string $one): bool => preg_match(self::GOOD, $one) === 1 || preg_match(self::BAD, $one) === 1);
+        // Where it is known how the game says that this was done, no other good news counts: it can belong to something that was asked before.
+        $good = fn (string $one): bool => Answers::knows($action) ? Answers::judge($action, $name, [$one])['ok'] === true : preg_match(self::GOOD, $one) === 1;
+        $known = fn (array $lines): ?string => array_find($lines, fn (string $one): bool => $good($one) || preg_match(self::BAD, $one) === 1);
         $said = $known($this->send($line, fn (array $lines): bool => $known($lines) !== null, 5));
 
         return ['ok' => $said === null ? null : preg_match(self::BAD, $said) !== 1, 'said' => $said === null ? null : mb_substr($said, 0, 300)];

@@ -23,6 +23,19 @@ $done = [
     'say' => 'Отправлено сообщение всем: :text',
     'note' => 'Добавлена заметка об игроке :name',
     'note-gone' => 'Удалена заметка об игроке :name',
+    'place' => 'Телепортировал :name в :place',
+    'damage' => 'Нанёс :name урон :amount',
+    'starve' => 'Вызвал голод у :name',
+    'kill' => 'Убил :name',
+    'xp' => 'Изменил опыт :name на :amount :unit',
+    'protect-on' => 'Сделал :name неуязвимым',
+    'protect-off' => 'Снова сделал :name уязвимым',
+    'fly-on' => 'Разрешил :name летать',
+    'fly-off' => 'Больше не разрешает :name летать',
+    'save' => 'Сохранил миры',
+    'take' => 'Забрал :count :item у :name',
+    'amount' => 'Изменил количество :item у :name на :count',
+    'put' => 'Положил :count :item в инвентарь :name',
 ];
 
 // The same sentences for what nobody confirmed.

@@ -13,5 +13,10 @@ return [
     'actions.care' => 'Soigner et nourrir',
     'actions.give' => 'Donner des objets',
     'actions.clear' => 'Vider l’inventaire',
+    'actions.harm' => 'Blesser, affamer et tuer',
+    'actions.experience' => 'Expérience',
+    'actions.protect' => 'Protection et vol',
+    'actions.items' => 'Modifier des objets un par un dans un inventaire',
+    'actions.save' => 'Enregistrer les mondes maintenant',
     'closing.stays' => 'Chacun reste inscrit tel quel : les bannissements, la liste blanche et les opérateurs ne changent pas. Les bannissements temporaires finissent à l’heure.',
 ];

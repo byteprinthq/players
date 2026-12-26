@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Dialog, Input, PageHeading, PanelLink, Select, ServerContentBlock, TextArea, toast } from '@pterodactyl/sdk';
+import { Alert, Button, Card, Dialog, Input, PageHeading, PanelLink, Select, ServerContentBlock, TextArea, toast, useCurrentServerRequired } from '@pterodactyl/sdk';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { usePlace, useUuid, why } from './api';
@@ -6,6 +6,7 @@ import { act, useOther, type Act, type Ask, type Entry, type ListName, type Othe
 import { Nothing, Problem, Waiting } from './Page';
 import Record from './Record';
 import { exactly, when } from './when';
+import { mark } from './mark';
 import { useWords } from './words';
 
 /** What was chosen: an action, and about whom as far as that is known already. */
@@ -56,6 +57,7 @@ function All({ other, ask }: { other: Other; ask: (target: Target) => void }) {
     const tab = tabs.find((one) => one === place.list) ?? 'online';
     const manual = (['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop'] as Act[]).some((action) => features[action]?.state === 'on');
     const say = features.message;
+    const { identifier } = useCurrentServerRequired().attributes;
     const open = (who: string) => to({ other: 1, who, list: place.list });
 
     return (
@@ -65,6 +67,7 @@ function All({ other, ask }: { other: Other; ask: (target: Target) => void }) {
                 description={t('o.about_other', { game: other.profile.name })}
                 actions={manual ? <Button isSecondary className='plrs-manual' onClick={() => ask({ action: 'choose' })}>{t('o.manual')}</Button> : undefined}
             />
+            {other.page && <a className='plrs-back' href={`/server/${identifier}/${other.page}`}>{t('o.own_page', { game: other.profile.name })}</a>}
             <Card className='plrs-now'>
                 <div className='plrs-now-count'>
                     <p className='plrs-now-line'>
@@ -314,7 +317,7 @@ function Confirm({ other, target, onClose }: { other: Other; target: Target; onC
     const title = choosing ? t('o.manual') : action === 'message' ? t('o.q_message') : known ? t(`o.q_${action}`, { name: `\u2068${name || id}\u2069` }) : t(`o.a_${action}`);
     return (
         <Dialog open onClose={onClose} preventExternalClose={busy} title={title} description={action === 'kick' || action === 'ban' || action === 'op' ? t(`o.t_${action}`) : undefined}>
-            <form id={form} className='plrs-ask' dir={dir} onSubmit={(event) => { event.preventDefault(); if (ready && !busy) void send(); }}>
+            <form id={form} ref={mark} className='plrs-ask' dir={dir} onSubmit={(event) => { event.preventDefault(); if (ready && !busy) void send(); }}>
                 {choosing && (
                     <div className='plrs-field'>
                         <label htmlFor={`${form}-what`}>{t('o.manual_pick')}</label>

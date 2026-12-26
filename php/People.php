@@ -19,7 +19,7 @@ final class People
     /** @return array{people: list<Person>, cut: bool, problems: array<string, string>} problems: file => large, broken or unread */
     public static function of(Server $server, Game $game): array
     {
-        $all = Cache::remember("players:$server->uuid:people", 20, fn (): array => (new self(new Files($server), $game))->gather());
+        $all = Cache::remember("players:$server->uuid:people", 20, fn (): array => (new self(new Files($server), $game))->gather("players:$server->uuid:name:"));
 
         return ['people' => Timed::shown($server, $all['people'])] + $all;
     }
@@ -29,10 +29,10 @@ final class People
         Cache::deleteMultiple(["players:$server->uuid:people", "players:$server->uuid:game", ...($online ? ["players:$server->uuid:online"] : [])]);
     }
 
-    /** A name found in somebody's own file is remembered, because no list may hold it any more. */
-    public static function learn(string $id, string $name): void
+    /** A name found in somebody's own file is remembered, because no list may hold it any more. Only for this server: its owner can write into its files what he likes. */
+    public static function learn(Server $server, string $id, string $name): void
     {
-        Cache::put("players:name:$id", $name, 2_592_000);
+        Cache::put("players:$server->uuid:name:$id", $name, 2_592_000);
     }
 
     /** @var array<string, Person> */
@@ -47,7 +47,7 @@ final class People
     private function __construct(private readonly Files $files, private readonly Game $game) {}
 
     /** @return array{people: list<Person>, cut: bool, problems: array<string, string>} */
-    private function gather(): array
+    private function gather(string $learnt): array
     {
         $cut = false;
         if ($this->game->bedrock()) {
@@ -80,9 +80,9 @@ final class People
             $cut = $this->played();
         }
         foreach (array_chunk(array_keys(array_filter($this->all, fn (array $one): bool => $one['name'] === null && $one['id'] !== null)), 500) as $keys) {
-            foreach (Cache::many(array_map(fn (string $key): string => 'players:name:'.$this->all[$key]['id'], $keys)) as $key => $name) {
+            foreach (Cache::many(array_map(fn (string $key): string => $learnt.$this->all[$key]['id'], $keys)) as $key => $name) {
                 if (is_string($name)) {
-                    $this->all[substr($key, strlen('players:name:'))]['name'] = $name;
+                    $this->all[substr($key, strlen($learnt))]['name'] = $name;
                 }
             }
         }
@@ -99,7 +99,7 @@ final class People
             $found = $this->files->in($folder);
             $cut = $cut || $found === null;
             foreach ($found ?? [] as $name => $file) {
-                $id = str_ends_with($name, '.dat') ? substr($name, 0, -4) : '';
+                $id = str_ends_with((string) $name, '.dat') ? substr((string) $name, 0, -4) : '';
                 if (Names::isId($id) && $file['size'] > 0) {
                     $files[$id] = max($files[$id] ?? 0, $file['changed']);
                 }

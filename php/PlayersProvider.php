@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Players;
 
 use Illuminate\Console\Scheduling\Schedule;
-use Players\Others\Games;
 use Pterodactyl\Extensions\ExtensionProvider;
 use Pterodactyl\Services\Extensions\ExtensionSettingsDefinition;
 
@@ -33,7 +32,11 @@ final class PlayersProvider extends ExtensionProvider
         }
         // The menu of every server asks this: it goes along with the panel's own answer.
         Along::with($this->id(), PlayersController::known(...));
-        $this->registerSchedule(fn (Schedule $schedule) => $schedule->call(Timed::lift(...))->everyMinute()->name('players:lift')->withoutOverlapping(5));
-        $this->registerSchedule(fn (Schedule $schedule) => $schedule->call(Games::lift(...))->everyMinute()->name('players:lift-games')->withoutOverlapping(5));
+        // One short question a minute to our own tables, and nothing more while no ban is over. The nodes are asked in the queue.
+        $this->registerSchedule(function (Schedule $schedule): void {
+            $schedule->call(function (): void {
+                Lift::dispatch();
+            })->everyMinute()->when(Timed::waits(...))->name('players:lift');
+        });
     }
 }

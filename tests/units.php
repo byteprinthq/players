@@ -3,6 +3,7 @@
 // Everything that reads, builds or calculates, without a panel: php tests/units.php (needs the PHP extensions zlib, mbstring and gd)
 declare(strict_types=1);
 
+use Players\Answers;
 use Players\Body;
 use Players\Commands;
 use Players\Console;
@@ -10,12 +11,16 @@ use Players\Game;
 use Players\History;
 use Players\Items;
 use Players\Lists;
+use Players\Live;
 use Players\Mojang;
 use Players\Names;
 use Players\Nbt;
 use Players\Ping;
 use Players\PlayersController;
 use Players\Refused;
+use Players\Slot;
+use Players\Snbt;
+use Players\Talk;
 use Players\Visits;
 
 spl_autoload_register(fn (string $class) => @include __DIR__.'/../php/'.substr($class, 8).'.php');
@@ -84,7 +89,7 @@ $is('new person', ['Alma', 1_760_000_000, 1_766_000_000, 15.0, 20.0, 17, 31, 'su
 $is('place', ['world' => 'minecraft:overworld', 'x' => -213, 'y' => 71, 'z' => 388], $new['place']);
 $is('died', ['world' => 'minecraft:the_nether', 'x' => 14, 'y' => 63, 'z' => -51], $new['died']);
 $is('worn', ['head', 'chest', 'legs', 'feet', 'offhand'], array_column($new['worn'], 'on'));
-$is('sword', ['id' => 'minecraft:netherite_sword', 'name' => 'Netherite sword', 'count' => 1, 'called' => 'Dawn', 'enchantments' => [['name' => 'Sharpness', 'level' => 5, 'id' => 'minecraft:sharpness'], ['name' => 'Looting', 'level' => 3, 'id' => 'minecraft:looting'], ['name' => 'Mending', 'level' => 1, 'id' => 'minecraft:mending']], 'damage' => 214, 'slot' => 0], $new['hotbar'][0]);
+$is('sword', ['id' => 'minecraft:netherite_sword', 'name' => 'Netherite sword', 'count' => 1, 'called' => 'Dawn', 'enchantments' => [['name' => 'Sharpness', 'level' => 5, 'id' => 'minecraft:sharpness'], ['name' => 'Looting', 'level' => 3, 'id' => 'minecraft:looting'], ['name' => 'Mending', 'level' => 1, 'id' => 'minecraft:mending']], 'damage' => 214, 'slot' => 0], array_diff_key($new['hotbar'][0], ['at' => 1, 'mark' => 1]));
 $is('box', ['Rail', 'Powered rail', 'Redstone lamp'], array_column($new['pack'][6]['inside'], 'name'));
 $is('ender chest', 41, $new['ender'][0]['count']);
 $old = Body::read(oldPerson());
@@ -119,6 +124,39 @@ $java = new Commands(false);
 $is('kick', 'kick Alma Be nice', $java->line('kick', 'Alma', ['text' => " Be \t nice "]));
 $is('kick new line', 'kick Alma a op Benno', $java->line('kick', 'Alma', ['text' => "a\nop Benno"]));
 $is('everybody', 'ban Alma ＠a out', $java->line('ban', 'Alma', ['text' => '@a out']));
+// As a real Paper 26.1.2 wrote it.
+$paper = ">....\r\e[K[15:52:23 INFO]: \e[91mFound no elements matching equipment\e[0m\r";
+$is('the prompt of Paper', [true, 'Found no elements matching equipment'], [Visits::stamped(Visits::bare($paper)), Visits::message($paper)]);
+$is('the prompt of Paper stays in front', 'Ada_1 has the following entity data: 20', Visits::message(">....\e[?1h\e=\e[?2004h>....[17:36:40 INFO]: Ada_1 has the following entity data: \e[33m20\e[0m\r"));
+$is('one more of it', 'Ada_1 has the following entity data: 0', Visits::message(">....[17:36:40 INFO]: Ada_1 has the following entity data: \e[33m0\e[0m\r"));
+$is('a prompt alone is nothing said', false, Visits::stamped(Visits::bare(">....\e[?1h\e=\e[?2004h>....say >....[hello]")));
+$is('the prompt of Paper twice', 'Applied 6.0 damage to Ada_1', Visits::message(">....\e[?1h\e=\e[?2004h>....\r\e[K[15:38:43 INFO]: Applied 6.0 damage to Ada_1\r"));
+$is('the end on Paper', ['Saved the game'], Players\Talk::between([">....\r\e[K[15:52:23 INFO]: Saved the game\r", ">....\r\e[K[15:52:23 INFO]: Storage byp:9049c77daf has the following contents: {}\r"], ['save-all'], '9049c77daf'));
+// EssentialsX has commands of these names that do less or say something else.
+$beside = new Commands(false, true, 4325, true);
+foreach (['mode' => ['mode' => 'survival'], 'to' => ['other' => 'Ben'], 'give' => ['item' => 'bread', 'count' => 2], 'clear' => [], 'spawn' => ['spawn' => ['world' => 'minecraft:overworld', 'pos' => [1, 2, 3]]]] as $what => $with) {
+    $is("$what is the game's own beside plugins", true, str_starts_with($beside->line($what, 'Ada_1', $with), 'minecraft:'));
+}
+$is('to the spawn beside plugins', 'minecraft:execute in minecraft:overworld run minecraft:tp Ada_1 1 2 3', $beside->line('spawn', 'Ada_1', ['spawn' => ['world' => 'minecraft:overworld', 'pos' => [1, 2, 3]]]));
+// What a real Paper 26.1.2 with EssentialsX wrote about the commands that are its own.
+foreach (['kick' => "\e[33mPlayer\e[91m Console \e[33mkicked\e[91m Ada_1\e[33m for\e[91m Off you go; stop\e[33m.\e[0m", 'ban' => "\e[33mPlayer\e[91m Console \e[33mbanned\e[91m Ada_1 \e[33mfor: \e[91m\\<secondary>You have been banned:", 'unban' => "\e[33mPlayer\e[91m Console \e[33munbanned\e[91m Ada_1\e[0m"] as $what => $line) {
+    $line = Visits::message(">....\r\e[K[05:51:42 INFO]: [Essentials] $line\r");
+    $is("EssentialsX, $what", [true, null], [Answers::judge($what, 'Ada_1', ["[Essentials] CONSOLE issued server command: /$what Ada_1", $line])['ok'], Answers::judge($what, 'Benno', [$line])['ok']]);
+}
+$is('EssentialsX finds nobody', [false, 'left'], [Answers::judge('kick', 'Nobody', [$line = Visits::message(">....\r\e[K[05:51:37 INFO]: \e[91mError:\e[31m Player not found.\e[0m\r")])['ok'], Answers::judge('kick', 'Nobody', [$line])['why']]);
+// What Bedrock Dedicated Server 1.26.10.4 said to these commands while a client saw each of them arrive.
+foreach (['damage' => 'Applied damage to Ada 1', 'heal' => 'Gave Instant Health * 10 to Ada 1 for 0 seconds', 'starve' => 'Gave Hunger * 255 to Ada 1 for 8 seconds', 'feed' => 'Gave Saturation * 19 to Ada 1 for 0 seconds',
+    'xp' => 'Taken 3 levels from Ada 1', 'protect' => 'Took Resistance from Ada 1', 'place' => 'Teleported Ada 1 to 100.50, 90.00, -39.50', 'give' => 'Gave Bread * 3 to Ada 1', 'clear' => 'Cleared the inventory of Ada 1, removing 8 items',
+    'mode' => 'Set Ada 1\'s game mode to Creative', 'kill' => 'Killed Ada 1', 'allow' => 'Added Ada 1 to the allowlist', 'disallow' => 'Removed Ada 1 from the allowlist', 'op' => 'Opped: Ada 1', 'deop' => 'De-opped: Ada 1'] as $what => $line) {
+    $is("Bedrock says $what was done", true, Answers::judge($what, 'Ada 1', [$line])['ok']);
+}
+$is('Bedrock, an operator already', 'already', Answers::judge('op', 'Ada 1', ['Could not op (already op or higher): Ada 1'])['why']);
+$is('Bedrock, on the list already', false, Answers::judge('allow', 'Ada 1', ['Could not add Ada 1 to the allowlist'])['ok']);
+$is('Bedrock could not hurt', 'invulnerable', Answers::judge('damage', 'Ada 1', ['Could not apply damage to Ada 1'])['why']);
+$is('Bedrock does not find anybody', 'away', Answers::judge('heal', 'Ada 1', ['No targets matched selector'])['why']);
+$is('nothing to empty', 'bare', Answers::judge('clear', 'Ada_1', ['No items were found on player Ada_1'])['why']);
+$is('nothing to empty, 1.12', 'bare', Answers::judge('clear', 'Ada_1', ['Could not clear the inventory of Ada_1, no items to remove'])['why']);
+$is('save', 'save-all', $java->line('save'));
 $is('message', 'tellraw .Alma {"text":"Hi \"you\" @a \\\\ مرحبا"}', $java->line('message', '.Alma', ['text' => 'Hi "you" @a \\ مرحبا']));
 $is('give', 'give Alma minecraft:diamond 6400', $java->line('give', 'Alma', ['item' => 'minecraft:diamond', 'count' => 99999]));
 $is('spawn', 'execute in minecraft:overworld run tp Alma -48 70 112', $java->line('spawn', 'Alma', ['spawn' => ['pos' => [-48, 70, 112], 'world' => 'minecraft:overworld']]));
@@ -232,6 +270,152 @@ imagepng($skin);
 $face = imagecreatefromstring(base64_decode(explode(',', (string) Mojang::cut((string) ob_get_clean()))[1]));
 $is('face', [8, 0x0A141E, 0xC89664], [imagesx($face), imagecolorat($face, 0, 0), imagecolorat($face, 4, 5)]);
 $is('no picture', null, Mojang::cut('nonsense'));
+
+$refused = function (callable $do): string {
+    try {
+        $do();
+
+        return 'done';
+    } catch (Refused $problem) {
+        return $problem->getMessage();
+    }
+};
+// What the console says about a person, as real servers wrote it (1.21.4, 26.1, 1.12.2).
+$sword = '{count: 1, Slot: 0b, components: {"minecraft:enchantments": {levels: {"minecraft:looting": 3, "minecraft:sharpness": 5}}, "minecraft:damage": 7, "minecraft:custom_name": \'"King\\\'s \\\\"blade\\\\""\'}, id: "minecraft:diamond_sword"}';
+$read = Snbt::read($sword);
+$is('snbt', [1, 0, 7, 5, 'minecraft:diamond_sword'], [$read['count'], $read['Slot'], $read['components']['minecraft:damage'], $read['components']['minecraft:enchantments']['levels']['minecraft:sharpness'], $read['id']]);
+$is('snbt, a name with quotes', 'King\'s "blade"', Items::one($read)['called']);
+$is('snbt numbers', [-9.5, 20.0, 1.0E-5, -106, 5, [1, -2], 1, []], Snbt::read('[-9.5d, 20.0f, 1.0E-5d, -106b, 5L, [I; 1, -2], true, {}]'));
+$is('snbt text', ["a\nb", 'ü', "it's"], Snbt::read('["a\nb", "\u00fc", \'it\\\'s\']'));
+foreach (['{count: 1, Slot', '[{id: "minecraft:di', '', '{a: 1} {b: 2}', '[1, 2', '"open', '{a 1}', '[1 2]', '{a: <...>', str_repeat('[', 500)] as $cut) {
+    $is("snbt cut: $cut", 'no', (function () use ($cut): string {
+        try {
+            Snbt::read($cut);
+
+            return 'yes';
+        } catch (RuntimeException) {
+            return 'no';
+        }
+    })());
+}
+$is('the same thing has the same mark', Items::mark(['id' => 'a:b', 'count' => 1, 'components' => ['x' => 1, 'y' => 2]]), Items::mark(['Slot' => 5, 'components' => ['y' => 2, 'x' => 1], 'count' => 1, 'id' => 'a:b']));
+$is('another number has another mark', false, Items::mark(['id' => 'a:b', 'count' => 1]) === Items::mark(['id' => 'a:b', 'count' => 2]));
+$is('another name has another mark', false, Items::mark($read) === Items::mark(['components' => ['minecraft:damage' => 7]] + $read));
+
+$log = fn (string ...$lines): array => array_map(fn (string $line): string => "[12:19:15] [Server thread/INFO]: $line", $lines);
+$end = fn (string $word): string => "Storage byp:$word has the following contents: {}";
+$is('talk', ['Killed Ada'], Talk::between(['kill Ada', "data get storage byp:aaaaaaaaaa", ...$log('Killed Ada', $end('aaaaaaaaaa'), 'Ben joined the game')], ['kill Ada', 'data get storage byp:aaaaaaaaaa'], 'aaaaaaaaaa'));
+$is('talk, not there yet', null, Talk::between(['kill Ada', ...$log('Killed Ada')], ['kill Ada'], 'aaaaaaaaaa'));
+$is('talk, a late answer belongs to the question before', ['No entity was found'], Talk::between($log('Killed Ada', $end('bbbbbbbbbb'), 'No entity was found', $end('aaaaaaaaaa')), ['kill Ada'], 'aaaaaaaaaa'));
+$is('talk, nobody ends it by writing in the chat', null, Talk::between($log('<Eve> '.$end('aaaaaaaaaa')), [], 'aaaaaaaaaa'));
+$is('talk, a page of a book with a new line', ["Ada has the following entity data: \"a\nb\""], Talk::between(['[12:19:15 INFO]: Ada has the following entity data: "a', 'b"', '[12:19:15 INFO]: '.$end('aaaaaaaaaa')], [], 'aaaaaaaaaa'));
+$is('talk before 1.13', ['Found Ada'], Talk::between($log('Found Ada', "Entity 'byp_aaaaaaaaaa' cannot be found"), [], 'aaaaaaaaaa'));
+
+$judge = fn (string $action, string ...$lines): array => array_values(array_intersect_key(Answers::judge($action, 'Ada_1', $lines), ['ok' => 1, 'why' => 1]));
+foreach ([['place', 'Teleported Ada_1 to 10.500000, 100.000000, -20.500000'], ['place', 'Teleported [Red] Ada_1 to 1, 2, 3'], ['damage', 'Dealt 5.0 damage to Ada_1'], ['kill', 'Killed Ada_1'], ['xp', 'Gave 5 experience levels to Ada_1'], ['xp', 'Gave -10 experience points to Ada_1'],
+    ['protect', 'Applied effect Resistance to Ada_1'], ['protect', 'Removed effect Resistance from Ada_1'], ['starve', 'Applied effect Hunger to Ada_1'], ['fly', 'Set fly mode enabled for Ada_1.'], ['save', 'Saved the game'], ['give', 'Gave 70 [Dirt] to Ada_1'], ['clear', 'Removed 3 item(s) from player Ada_1'], ['mode', "Set Ada_1's game mode to Creative Mode"]] as [$action, $line]) {
+    $is("done: $line", [true, null], $judge($action, $line));
+}
+foreach ([['damage', 'Target is invulnerable to the given damage type', 'invulnerable'], ['kill', 'No entity was found', 'left'], ['xp', 'No player was found', 'left'], ['place', "Unknown dimension 'minecraft:nope'", 'world'], ['place', 'Invalid position for teleport', 'position'],
+    ['damage', 'Unknown or incomplete command, see below for error', 'version'], ['protect', 'Unable to apply this effect (target is either immune to effects, or has something stronger)', 'same']] as [$action, $line, $why]) {
+    $is("not done: $line", [false, $why], $judge($action, $line));
+}
+foreach ([['kick', 'Kicked Ada_1: Kicked by an operator'], ['kick', "Kicked Ada_1 from the game: 'x'"], ['kick', 'Player Console kicked Ada_1 for x.'], ['ban', 'Banned Ada_1: x'], ['ban', 'Banned player Ada_1'], ['ban', 'Player Console banned Ada_1 for: x.'],
+    ['unban', 'Unbanned Ada_1'], ['unban', 'Unbanned player Ada_1'], ['allow', 'Added Ada_1 to the whitelist'], ['disallow', 'Removed Ada_1 from the whitelist'], ['op', 'Made Ada_1 a server operator'], ['op', 'Opped Ada_1'],
+    ['deop', 'Made Ada_1 no longer a server operator'], ['deop', 'De-opped Ada_1'], ['whitelist', 'Whitelist is now turned on'], ['whitelist', 'Turned off the whitelist']] as [$action, $line]) {
+    $is("done: $line", [true, null], $judge($action, $line));
+}
+foreach ([['ban', 'Nothing changed. The player is already banned', 'already'], ['allow', 'Player is already whitelisted', 'already'], ['disallow', 'Player is not whitelisted', 'already'], ['op', 'Nothing changed. The player already is an operator', 'already'],
+    ['ban', 'That player does not exist', 'nobody'], ['kick', 'No player was found', 'left'], ['allow', 'Could not add Ada_1 to the whitelist', null], ['unban', 'Could not unban player Ada_1', null]] as [$action, $line, $why]) {
+    $is("not done: $line", [false, $why], $judge($action, $line));
+}
+// Good news about something or somebody else, in the same moment.
+foreach ([['kick', 'Saved the game'], ['kick', 'Kicked Benno: x'], ['ban', 'Gave 1 [Dirt] to Ada_1'], ['op', 'Made Ada_1 no longer a server operator'], ['allow', 'Added Benno to the whitelist'], ['ban', 'Could not pass event PlayerCommandEvent to Shop v1.2']] as [$action, $line]) {
+    $is("no answer to $action: $line", [null, null], $judge($action, $line));
+}
+$is('somebody else was killed', [null, null], $judge('kill', 'Killed Benno'));
+$is('another command was done', [null, null], $judge('heal', 'Applied effect Resistance to Ada_1'));
+$is('levels are not a gift', [null, null], $judge('give', 'Gave 5 experience levels to Ada_1'));
+$is('the chat says nothing', [null, null], $judge('kill', '<Eve> Killed Ada_1'));
+
+$is('slot', ['container.35', 'container.35', 'Inventory[{Slot:35b}]', '{Inventory:[{Slot:35b,id:"minecraft:dirt",count:5}]}'], (fn (Slot $one): array => [$one->name, $one->command(), $one->path(), $one->holds(['id' => 'minecraft:dirt', 'count' => 5])])(Slot::of('container.35', 4189)));
+$is('slot, helmet since 1.21.5', ['armor.head', 'equipment.head', '{equipment:{head:{id:"minecraft:dirt",count:5}}}', '{equipment:{head:{}}}'], (fn (Slot $one): array => [$one->command(), $one->path(), $one->holds(['id' => 'minecraft:dirt', 'count' => 5]), $one->holds(null)])(Slot::of('armor.head', 4325)));
+$is('slot, before 1.20.5', '{Inventory:[{Slot:-106b,id:"minecraft:dirt",Count:5b}]}', Slot::of('weapon.offhand', 3700)->holds(['id' => 'minecraft:dirt', 'count' => 5]));
+$is('slot, before 1.13', ['slot.hotbar.8', 'slot.inventory.0', 'slot.armor.feet', 'slot.enderchest.26'], array_map(fn (string $name): string => Slot::of($name, 1343)->command(), ['container.8', 'container.9', 'armor.feet', 'enderchest.26']));
+foreach (['container.36', 'enderchest.27', 'container.-1', "container.1\n", 'armor.head run op Eve', 'x', null, ['a']] as $bad) {
+    $is('no slot: '.json_encode($bad), 'input', $refused(fn () => Slot::of($bad, 4189)));
+}
+$is('live', ['Pos' => [1.5, 64.0, -2.5], 'Health' => 20.0], Live::tags(['Ada_1 has the following entity data: [1.5d, 64.0d, -2.5d]', 'Ada_1 has the following entity data: 20.0f', 'Found no elements matching LastDeathLocation'], 'Ada_1', ['Pos' => 'array', 'Health' => 'double', 'LastDeathLocation' => 'array']));
+foreach (['one is missing' => ['Ada_1 has the following entity data: 20.0f'], 'other order' => ['Ada_1 has the following entity data: 20', 'Ada_1 has the following entity data: 20.0f'], 'cut' => ['Ada_1 has the following entity data: 20.0f', 'Ada_1 has the following entity data: [{id: "minec'],
+    'somebody else' => ['Ben has the following entity data: 20.0f', 'Ben has the following entity data: []']] as $what => $lines) {
+    $is("live, $what", 'no', (function () use ($lines): string {
+        try {
+            Live::tags($lines, 'Ada_1', ['Health' => 'double', 'Inventory' => 'array']);
+
+            return 'yes';
+        } catch (RuntimeException) {
+            return 'no';
+        }
+    })());
+}
+
+$new = new Commands(false, true, 4189);
+$paper = new Commands(false, true, 4189, true);
+$old = new Commands(false, false, 0);
+$rock = new Commands(true);
+$there = ['world' => 'minecraft:the_nether', 'x' => 10, 'y' => 64.25, 'z' => -20.0];
+$is('place', 'execute in minecraft:the_nether run tp Ada_1 10 64.25 -20', $new->line('place', 'Ada_1', $there));
+$is('place, with plugins', 'minecraft:execute in minecraft:the_nether run minecraft:tp Ada_1 10 64.25 -20', $paper->line('place', 'Ada_1', $there));
+$is('place, far', 'execute in minecraft:the_nether run tp Ada_1 10000000 64.25 -20', $new->line('place', 'Ada_1', ['x' => 1e7] + $there));
+$is('place, old', 'tp Ada_1 10 64.25 -20', $old->line('place', 'Ada_1', ['world' => null] + $there));
+$is('place, old with a world', 'world_old', $refused(fn () => $old->line('place', 'Ada_1', $there)));
+$is('place, bedrock', 'execute in nether run tp "Ada B" 10 64.25 -20', $rock->line('place', 'Ada B', $there));
+foreach ([['world' => "minecraft:x\nop Eve"], ['world' => 'minecraft:x run op Eve'], ['x' => 'NAN'], ['x' => 1e9], ['y' => '1;op'], ['z' => null], ['x' => "1\nop Eve"]] as $bad) {
+    $is('no place: '.json_encode($bad), 'place', $refused(fn () => $new->line('place', 'Ada_1', $bad + $there)));
+}
+$is('damage', ['damage Ada_1 5', 'effect Ada_1 instant_damage 1 1 true', 'effect give Ada_1 minecraft:instant_damage 1 2 true'], [$new->line('damage', 'Ada_1', ['amount' => 5]), $old->line('damage', 'Ada_1', ['amount' => 12]), (new Commands(false, true, 2586))->line('damage', 'Ada_1', ['amount' => 24])]);
+$is('damage, old, a step the effect has not', 'input', $refused(fn () => $old->line('damage', 'Ada_1', ['amount' => 5])));
+$is('damage, too much', 'input', $refused(fn () => $new->line('damage', 'Ada_1', ['amount' => 1001])));
+$is('experience', ['experience add Ada_1 -5 levels', 'minecraft:experience add Ada_1 30 points', 'xp -5L Ada_1', 'xp 30 Ada_1', 'xp -5L "Ada B"'], [$new->line('xp', 'Ada_1', ['amount' => -5, 'unit' => 'levels']), $paper->line('xp', 'Ada_1', ['amount' => 30, 'unit' => 'points']), $old->line('xp', 'Ada_1', ['amount' => -5, 'unit' => 'levels']), $old->line('xp', 'Ada_1', ['amount' => 30, 'unit' => 'points']), $rock->line('xp', 'Ada B', ['amount' => -5, 'unit' => 'levels'])]);
+$is('experience, old, points back', 'xp_points', $refused(fn () => $old->line('xp', 'Ada_1', ['amount' => -5, 'unit' => 'points'])));
+$is('protect', ['effect give Ada_1 minecraft:resistance infinite 4 true', 'effect clear Ada_1 minecraft:resistance', 'effect Ada_1 resistance 1000000 4 true', 'effect Ada_1 resistance 0', 'effect give Ada_1 minecraft:resistance 1000000 4 true'], [$new->line('protect', 'Ada_1', ['on' => true]), $new->line('protect', 'Ada_1'), $old->line('protect', 'Ada_1', ['on' => true]), $old->line('protect', 'Ada_1'), (new Commands(false, true, 2586))->line('protect', 'Ada_1', ['on' => true])]);
+$is('kill', ['kill Ada_1', 'minecraft:kill Ada_1'], [$new->line('kill', 'Ada_1'), $paper->line('kill', 'Ada_1')]);
+$is('kill everybody', 'name', $refused(fn () => $new->line('kill', '@a')));
+$is('border', ['x' => 0.0, 'z' => 0.0, 'size' => 200.0], Game::border(['BorderSize' => 200.0]));
+$is('no border', null, Game::border(['BorderSize' => 59999968.0]));
+
+$lists = Body::statistics('{"stats":{"minecraft:custom":{"minecraft:walk_one_cm":123456,"minecraft:aviate_one_cm":500000,"minecraft:jump":9},"minecraft:used":{"minecraft:dirt":3,"mod:thing":9},"minecraft:killed":{"minecraft:zombie":2},"minecraft:mined":{"minecraft:stone":4}}}');
+$is('lists of the statistics', [[['id' => 'aviate', 'count' => 5000], ['id' => 'walk', 'count' => 1234]], ['Thing (mod)', 'Dirt'], [['id' => 'minecraft:zombie', 'name' => 'Zombie', 'count' => 2]], [4]], [$lists['ways'], array_column($lists['used'], 'name'), $lists['killed'], array_column($lists['broken'], 'count')]);
+$lists = Body::statistics('{"stat.walkOneCm":500,"stat.walkUnderWaterOneCm":300,"stat.mineBlock.minecraft.stone":7,"stat.useItem.minecraft.dirt":2,"stat.killEntity.Zombie":1}');
+$is('lists before 1.13', [[['id' => 'walk', 'count' => 5], ['id' => 'walk_under_water', 'count' => 3]], ['Dirt'], ['Zombie'], ['Stone']], [$lists['ways'], array_column($lists['used'], 'name'), array_column($lists['killed'], 'name'), array_column($lists['broken'], 'name')]);
+
+// Word for word what real servers said (1.12.2, 1.21.4, 26.1.2), so that a sentence we do not know shows up here and not on somebody's page.
+foreach ([
+    'damage' => ['Applied 5.0 damage to Ada_1', 'Applied effect Instant Damage to Ada_1', 'Given Instant Damage (ID 7) * 0 to Ada_1 for 1 seconds'],
+    'xp' => ['Gave 5 experience levels to Ada_1', 'Gave -2 experience levels to Ada_1', 'Gave 30 experience points to Ada_1', 'Given 5 levels to Ada_1', 'Taken 2 levels from Ada_1', 'Given 30 experience to Ada_1'],
+    'protect' => ['Applied effect Resistance to Ada_1', 'Removed effect Resistance from Ada_1', 'Given Resistance (ID 11) * 4 to Ada_1 for 1000000 seconds', 'Took Resistance from Ada_1'],
+    'starve' => ['Applied effect Hunger to Ada_1', 'Given Hunger (ID 17) * 255 to Ada_1 for 6 seconds'],
+    'place' => ['Teleported Ada_1 to 10.500000, 100.000000, -19.500000', 'Teleported Ada_1 to 10.5, 80.0, -19.5'],
+    'kill' => ['Killed Ada_1'], 'save' => ['Saved the game', 'Saved the world'],
+    'heal' => ['Applied effect Instant Health to Ada_1'], 'feed' => ['Applied effect Saturation to Ada_1'],
+] as $action => $sentences) {
+    foreach ($sentences as $sentence) {
+        $is("$action: $sentence", [true, null], $judge($action, $sentence));
+        $action === 'save' || $is("$action, about somebody else", [null, null], $judge($action, str_replace('Ada_1', 'Bob', $sentence)));
+    }
+}
+foreach ([
+    'left' => ['No entity was found', 'No player was found', "Entity 'Ada_1' cannot be found", "Player 'Ada_1' cannot be found"],
+    'world' => ["Unknown dimension 'minecraft:nope'"], 'position' => ['Invalid position for teleport', 'The number you have entered (40000000.50) is too big, it must be at most 30000000'], 'invulnerable' => ['Target is invulnerable to the given damage type'],
+    'without' => ["Target doesn't have the requested effect", "Couldn't take Resistance from Ada_1 as they do not have the effect"],
+    'same' => ['Unable to apply this effect (target is either immune to effects, or has something stronger)'],
+    'item' => ["Unknown item 'minecraft:nonsense'", 'There is no such item with name minecraft:nonsense'], 'much' => ['minecraft:ender_pearl can only stack up to 16', 'The number you have entered (500) is too big, it must be at most 64'],
+    'version' => ['Unknown command. Try /help for a list of commands', 'Unknown or incomplete command, see below for error', 'Incorrect argument for command', 'Expected integer'],
+] as $why => $sentences) {
+    foreach ($sentences as $sentence) {
+        $is($sentence, $why, Answers::why($sentence));
+    }
+}
 
 echo $wrong ? "$wrong of $asked wrong\n" : "$asked right\n";
 exit($wrong ? 1 : 0);

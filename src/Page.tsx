@@ -75,7 +75,7 @@ function People({ known, busy }: { known: Known; busy: boolean }) {
     useReturn();
     const search = useDebouncedCallback((q: string) => go({ ...place, q: q.trim() || undefined, page: undefined }, true), 300);
     const show = place.show ?? 'all';
-    const kinds = (['all', 'online', 'allowed', 'ops', 'banned'] as Show[]).filter((kind) => kind !== 'banned' || known.game === 'java');
+    const kinds = (['all', 'online', 'offline', 'allowed', 'ops', 'banned'] as Show[]).filter((kind) => kind !== 'banned' || known.game === 'java');
     useEffect(() => {
         if (box.current && document.activeElement !== box.current) box.current.value = place.q ?? '';
     }, [place.q]);
